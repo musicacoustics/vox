@@ -128,3 +128,5 @@ Full history, earlier versions and the Java port: `docs/HISTORY.md`.
 - Architecture debt: ~84 global variables, many `try` blocks without `catch`,
   computation and GUI interleaved. Long-term goal: port to Python, with the same
   reference tests as acceptance criteria.
+- Parameter mode (Para) and FE mode: never calculated its profiles with *start*;
+  analysis, files in the old copies and proposal in `docs/parametermode.md` (#74).
