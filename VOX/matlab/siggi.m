@@ -161,8 +161,16 @@ for n = 1 : 1 : num_it
 
     % graphic stuff ----------------------------------------------------
     if GRONF && PMON
-        plotmass;
-        drawnow;
+        % phonovibrogram data of every sample; the masses are drawn at most
+        % about 25 times per second (#77), but always for the first and the
+        % last sample (in combi mode combicalc asks for them with
+        % voxdrawdue('reset')) and for every frame of a movie
+        VibroGramm(MassTimeStep,1:2*MAXM) = voxvibrorow(xv, xm, dv, dm, Infold, MAXM);
+        if voxdrawdue(MOV || (ALONE && (n == 1 || n == num_it)))
+            plotmass;
+            drawnow;
+            voxdrawdue('done');
+        end
         MassTimeStep = MassTimeStep+1;
     end;
     if ALONE
