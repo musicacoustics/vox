@@ -93,6 +93,8 @@ if ii == 0	% stand alone calculation: impulse response
    y_out_all = zeros(nt+1,ntmax);
    nupdate = max(1, round(ntmax/100));	% pressure over the tract every 1 percent
    voxwaterfall('start', ntmax, t(end), inf, true);
+   PARCTIM.out.shape = voxtractshape(tubes);	% beside the curves (#87)
+   voxwaterfall('shape', PARCTIM.out.shape);
    for n = 1:ntmax
       if BRK, break, end  % makes it possible to end calculation
       [PARCTIM, y_out(n), z_out(n), y_out_all(:,n), fw, bw] ...

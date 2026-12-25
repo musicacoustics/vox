@@ -902,6 +902,7 @@ switch action
             data.out.t = PARCTIM.out.t;
             data.out.segments = PARCTIM.out.segments;
             data.out.h = PARCTIM.out.y;
+            data.out.shape = PARCTIM.out.shape;   % for the waterfall plot (#87)
             data.Fs = PARCTIM.out.Fs;   % internal rate of ctim2 (multiple of Fs), as voctract
             data.Tmax = max(data.out.t);
         end;

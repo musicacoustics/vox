@@ -140,6 +140,8 @@ Hndl.voctractwaitbar = voxwaitbar(0,'Calculating impulse response...');
 
 BRK = 0;
 voxwaterfall('start', loop, 1000*loop*dt, inf, true);
+out.shape = voxtractshape(data.radius, data.spacing);   % beside the curves (#87)
+voxwaterfall('shape', out.shape);
 % full length, cut after Break (they grew with every sample, #77)
 t          = zeros(1, loop);
 h_calc_out = zeros(1, loop);
