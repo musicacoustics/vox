@@ -10,14 +10,11 @@ global velocity_mz
 
 
 
-velocity_vx = [(xv(1,:) - x_1(1,1:length(x_1)/2)) .* T; (xv(2,:) - x_1(2,1:length(x_1)/2)).* T]; %velocity_vx is an (2xMAXM) matric including the velocity of each mass
-
-velocity_vz = [(zv(1,:) - z_1(1,1:length(z_1)/2)) .* T; (zv(2,:) - z_1(2,1:length(z_1)/2)).* T];
-
-
-velocity_mx = [(xm(1,:) - x_1(1,length(x_1)/2+1:length(x_1))) .* T; (xm(2,:) - x_1(2,length(x_1)/2+1:length(x_1))) .* T];
-
-velocity_mz = [(zm(1,:) - z_1(1,length(z_1)/2+1:length(z_1))) .* T; (zm(2,:) - z_1(2,length(z_1)/2+1:length(z_1))) .* T];
+half = length(x_1)/2;   % masses per fold: columns of the vocalis, then of the mucosa
+velocity_vx = (xv(1:2,:) - x_1(1:2,1:half)) .* T;   % (2xMAXM) matrix with the velocity of each mass
+velocity_vz = (zv(1:2,:) - z_1(1:2,1:half)) .* T;
+velocity_mx = (xm(1:2,:) - x_1(1:2,half+1:2*half)) .* T;
+velocity_mz = (zm(1:2,:) - z_1(1:2,half+1:2*half)) .* T;
 
 
 return

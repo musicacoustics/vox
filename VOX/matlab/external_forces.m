@@ -76,14 +76,16 @@ zerome = true;
 
 % search of fundamental frequency
 meanrange                     = 5;
-Infold.glottalarea            = circshift(Infold.glottalarea, [0 -1]);
-Infold.glottalarea(meanrange) = sum_amin;
+lastareas                     = Infold.glottalarea([2:end 1]);   % circshift, without the call (#77)
+lastareas(meanrange)          = sum_amin;
+Infold.glottalarea            = lastareas;
 Infold.completeareafunction(Infold.k) = sum_amin;
-Infold.last3areavalues        = circshift(Infold.last3areavalues, [0 -1]);
-Infold.last3areavalues(3)     = mean(Infold.glottalarea);
-any_a = Infold.last3areavalues(1);
-any_b = Infold.last3areavalues(2);
-any_c = Infold.last3areavalues(3);
+last3                         = Infold.last3areavalues([2:end 1]);
+last3(3)                      = sum(lastareas)/numel(lastareas);
+Infold.last3areavalues        = last3;
+any_a = last3(1);
+any_b = last3(2);
+any_c = last3(3);
 
 % debug
 %dfsdd = Infold.glottalarea;

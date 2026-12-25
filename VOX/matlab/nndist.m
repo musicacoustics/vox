@@ -51,13 +51,9 @@ rm(1,1) = sqrt((xm(1,1) - x0m0(1,1))^2 + (zm(1,1) - z0m0(1,1))^2 + a^2);
 rm(2,1) = sqrt((xm(2,1) - x0m0(2,1))^2 + (zm(2,1) - z0m0(1,2))^2 + a^2);
 rv(1,1) = sqrt((xv(1,1) - x0v0(1,1))^2 + (zv(1,1) - z0v0(1,1))^2 + a^2);
 rv(2,1) = sqrt((xv(2,1) - x0v0(2,1))^2 + (zv(2,1) - z0v0(1,2))^2 + a^2);
-if MAXM > 1
-   for i = 1:2
-      for j = 2:MAXM
-         rm(i,j) = sqrt((xm(i,j) - xm(i,j-1))^2 + (zm(i,j) - zm(i,j-1))^2 + a^2);
-         rv(i,j) = sqrt((xv(i,j) - xv(i,j-1))^2 + (zv(i,j) - zv(i,j-1))^2 + a^2);
-      end
-   end
+if MAXM > 1   % both folds and all masses at once (#77)
+   rm(:,2:MAXM) = sqrt((xm(:,2:MAXM) - xm(:,1:MAXM-1)).^2 + (zm(:,2:MAXM) - zm(:,1:MAXM-1)).^2 + a^2);
+   rv(:,2:MAXM) = sqrt((xv(:,2:MAXM) - xv(:,1:MAXM-1)).^2 + (zv(:,2:MAXM) - zv(:,1:MAXM-1)).^2 + a^2);
 end
 
 for j = 1:2

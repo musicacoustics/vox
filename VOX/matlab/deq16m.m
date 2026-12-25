@@ -92,21 +92,21 @@ zm_1(:,1:MAXM) = z_1(:,MAXM+1:2*MAXM);
 zv_2(:,1:MAXM) = z_2(:,1:MAXM);
 zm_2(:,1:MAXM) = z_2(:,MAXM+1:2*MAXM);
 
+% both folds and all masses at once, the operations in the same order as in the
+% former loops over single masses (bit-identical, #77)
 % left fold
-for j = 1:MAXM
-   xv(1,j) = T^2./lmv(j) .* (fxv(1,j) + fdxv(1,j) + fcxv(1,j) + fexv(1,j)  + fextzv(1, j)) + 2*xv_1(1,j) - xv_2(1,j);
-   xm(1,j) = T^2./lmm(j) .* (fxm(1,j) + fdxm(1,j) + fcxm(1,j) + fexm(1,j)  + fextzm(1, j)) + 2*xm_1(1,j) - xm_2(1,j);
-   zv(1,j) = T^2./lmv(j) .* (fzv(1,j) + fdzv(1,j) + fczv(1,j) + fezv(1,j)) + 2*zv_1(1,j) - zv_2(1,j);
-   zm(1,j) = T^2./lmm(j) .* (fzm(1,j) + fdzm(1,j) + fczm(1,j) + fezm(1,j))+ 2*zm_1(1,j) - zm_2(1,j);
-end
+J = 1:MAXM;
+xv(1,J) = T^2./reshape(lmv(J),1,[]) .* (fxv(1,J) + fdxv(1,J) + fcxv(1,J) + fexv(1,J)  + fextzv(1,J)) + 2*xv_1(1,J) - xv_2(1,J);
+xm(1,J) = T^2./reshape(lmm(J),1,[]) .* (fxm(1,J) + fdxm(1,J) + fcxm(1,J) + fexm(1,J)  + fextzm(1,J)) + 2*xm_1(1,J) - xm_2(1,J);
+zv(1,J) = T^2./reshape(lmv(J),1,[]) .* (fzv(1,J) + fdzv(1,J) + fczv(1,J) + fezv(1,J)) + 2*zv_1(1,J) - zv_2(1,J);
+zm(1,J) = T^2./reshape(lmm(J),1,[]) .* (fzm(1,J) + fdzm(1,J) + fczm(1,J) + fezm(1,J))+ 2*zm_1(1,J) - zm_2(1,J);
 
 % right fold
-for j = 1:MAXM
-   xv(2,j) = T^2./rmv(j) .* (fxv(2,j) + fdxv(2,j) + fcxv(2,j) + fexv(2,j)  + fextzv(2, j)) + 2*xv_1(2,j) - xv_2(2,j);
-   xm(2,j) = T^2./rmm(j) .* (fxm(2,j) + fdxm(2,j) + fcxm(2,j) + fexm(2,j)  + fextzm(2, j)) + 2*xm_1(2,j) - xm_2(2,j);
-   zv(2,j) = T^2./rmv(j) .* (fzv(2,j) + fdzv(2,j) + fczv(2,j) + fezv(2,j)) + 2*zv_1(2,j) - zv_2(2,j);
-   zm(2,j) = T^2./rmm(j) .* (fzm(2,j) + fdzm(2,j) + fczm(2,j) + fezm(2,j)) + 2*zm_1(2,j) - zm_2(2,j);
-end
+J = 1:MAXM;
+xv(2,J) = T^2./reshape(rmv(J),1,[]) .* (fxv(2,J) + fdxv(2,J) + fcxv(2,J) + fexv(2,J)  + fextzv(2,J)) + 2*xv_1(2,J) - xv_2(2,J);
+xm(2,J) = T^2./reshape(rmm(J),1,[]) .* (fxm(2,J) + fdxm(2,J) + fcxm(2,J) + fexm(2,J)  + fextzm(2,J)) + 2*xm_1(2,J) - xm_2(2,J);
+zv(2,J) = T^2./reshape(rmv(J),1,[]) .* (fzv(2,J) + fdzv(2,J) + fczv(2,J) + fezv(2,J)) + 2*zv_1(2,J) - zv_2(2,J);
+zm(2,J) = T^2./reshape(rmm(J),1,[]) .* (fzm(2,J) + fdzm(2,J) + fczm(2,J) + fezm(2,J)) + 2*zm_1(2,J) - zm_2(2,J);
 % 
 % for i = 1:2
 %    Kasi(i)= 1;
