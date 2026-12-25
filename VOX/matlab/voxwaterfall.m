@@ -32,9 +32,11 @@ function voxwaterfall(action, t, y, maxstep, note)
 %   part. (MATLAB's waterfall draws every curve as one polygon; this took
 %   2 s for 1800 and 13 s for 8800 samples.)
 %
-%   VOXWATERFALL('result', DATA) shows the result DATA of an earlier
-%   calculation (data.out.h, data.Fs, data.out.shape if the result has it) in
-%   the same window, as after 'end'.
+%   VOXWATERFALL('show', OPENIT) shows the vowel selected in the main window
+%   in the same window: its area function and, if it has been calculated
+%   already, the pressures as after 'end'. OPENIT false: only if the window is
+%   open, without making it the current one, so that the keys still go to the
+%   main window (#87).
 %
 %   See also voctract, ctim2, combicalc, voxtractshape, voxwaitbar.
 
@@ -47,13 +49,14 @@ global Hndl %#ok<GVMIS> handles of all VOX windows
 % border, left          vertical line, text of the left part
 % peak                  largest pressure so far
 % shape, contour        shape of the tract: now and as drawn
+% final                 pressures of the plot after a calculation
 persistent w
 
 if strcmp(action, 'start')
     w = struct('ntotal', t, 'tend', y, 'limit', inf, 'hold', max(1, round(t/y)), ...
         'drawn', 0, 'first', 1, 'goal', y/8, 'shown', y/8, 'scale', 0, ...
         'pieces', [], 'label', [], 'border', [], 'left', [], 'peak', 0, 'note', '', ...
-        'shape', [], 'contour', []);
+        'shape', [], 'contour', [], 'final', []);
     if nargin > 3
         w.limit = maxstep;
     end
@@ -69,19 +72,33 @@ end
 isopen = isfield(Hndl, 'voctractfig') && ishghandle(Hndl.voctractfig) ...
     && ishghandle(Hndl.voctractfigplot);
 
-if strcmp(action, 'result')
-    data = t;
-    y    = data.out.h;
-    t    = (1:size(y, 2))*1000/data.Fs;   % data.out.t is in s or ms
-    voxwaterfall('start', numel(t), t(end), inf, ~isfield(data.out, 'out_vf_voc_vek'));
-    if isfield(data.out, 'shape')   % not in results of older versions
-        voxwaterfall('shape', data.out.shape);
+if strcmp(action, 'show')
+    openit = t;
+    if ~isopen && ~openit
+        return
     end
-    if ~isopen
-        openwindow;
+    [data, y, shape] = selected;
+    if ~isopen || ~isfield(w, 'final') || ~isequal(w.final, y) || ~isequal(w.contour, shape)
+        current = get(0, 'CurrentFigure');
+        if ~isopen
+            openwindow;
+        end
+        if isempty(y)
+            voxwaterfall('start', 1, 1);
+            voxwaterfall('shape', shape);
+            emptyplot(shape);
+            w.contour = shape;
+        else
+            t = (1:size(y, 2))*1000/data.Fs;   % data.out.t is in s or ms
+            voxwaterfall('start', numel(t), t(end), inf, ~isfield(data.out, 'out_vf_voc_vek'));
+            voxwaterfall('shape', shape);
+            voxwaterfall('end', t, y);
+        end
+        set(0, 'CurrentFigure', current);
     end
-    voxwaterfall('end', t, y);
-    figure(Hndl.voctractfig);
+    if openit
+        figure(Hndl.voctractfig);
+    end
     return
 end
 
@@ -89,6 +106,7 @@ if strcmp(action, 'end')
     if isopen && ~isempty(t)
         ax = emptyaxes(w, size(y, 1));
         w.contour = w.shape;
+        w.final   = y;
         n  = numel(t);
         w.peak = max(max(abs(y)));
         history(ax, t, y, n, w.peak, w.hold, 2000);
@@ -185,6 +203,60 @@ Hndl.voctractfig = figure('visible','on','NumberTitle','off', ...
     'Position',[.5 .05 .5 .4]);
 set(Hndl.voctractfig,'MenuBar', 'none');
 Hndl.voctractfigplot = axes('Parent', Hndl.voctractfig);
+end
+
+function [data, y, shape] = selected
+% Result of the vowel selected in the main window: pressures Y along the tract
+% (empty if it has not been calculated yet) and SHAPE of the tract.
+global Hndl SD_NAMES %#ok<GVMIS> handles and names of the result files
+data = get(Hndl.figureNumber, 'UserData');
+if any(get(Hndl.INPUT, 'Value') == [1 3])   % fold signal, convolution: the
+    % pressures are those of Tract Calc (the main window has another rate)
+    file = voxoutdir([strrep(SD_NAMES(2, :), ' ', '') '.mat']);
+    if isfile(file)
+        S = load(file);
+        if isfield(S, 'data')
+            data = S.data;
+        end
+    elseif isfield(data, 'out')
+        data = rmfield(data, 'out');
+    end
+end
+y = [];
+if isfield(data, 'out') && isfield(data.out, 'h')
+    y = data.out.h;
+    if isfield(data.out, 'out_vf_voc_vek') && ~isequal(y(end, :), reshape(data.y, 1, []))
+        y = [];   % combi results of older versions contain the pressures of an
+    end           % earlier Tract Calc; the last row is the signal at the mouth
+end
+shape = [];
+if ~isempty(y) && isfield(data.out, 'shape')
+    shape = data.out.shape;
+elseif isfield(data, 'radius')   % no result, or one of an older version
+    if get(Hndl.TractCalcMode, 'Value') ~= 2
+        shape = voxtractshape(data.radius, data.spacing);
+    elseif ~isempty(y) && isfield(data, 'tubes')
+        shape = voxtractshape(data.tubes);
+    else   % as areas3('tubecalc') before the calculation
+        radius = areaintpol(data.radius, data.properties.maxsegments, data.properties.maxdevlimit);
+        shape  = voxtractshape(radiusconvert(data.radius, data.spacing, radius));
+    end
+end
+end
+
+function emptyplot(shape)
+% only the area function: this vowel has no result yet
+global Hndl %#ok<GVMIS> handles of all VOX windows
+rows = 1;
+if ~isempty(shape)
+    rows = size(shape.tubes, 1) + 1;
+end
+ax = emptyaxes(struct('shape', shape, 'note', ''), rows);
+delete(findobj(Hndl.voctractfig, 'Type', 'colorbar'));
+set(ax, 'XTick', [], 'ZTick', []);
+zlabel(ax, '');
+text(ax, 0.5, 0.5, 'Not calculated yet', 'Units', 'normalized', ...
+    'HorizontalAlignment', 'center', 'Tag', 'noresult');
 end
 
 function str = impulsenote(isimpulse)
