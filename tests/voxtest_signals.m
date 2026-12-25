@@ -11,7 +11,7 @@ function voxtest_signals(voxdir)
 %      curves contain all samples after the calculation (also after Break)
 %   Run it hidden (see runvoxtests).
 
-global TMAX GRON NOISE Hndl Fs %#ok<GVMIS> VOX is driven through its globals
+global TMAX GRON Hndl Fs %#ok<GVMIS> VOX is driven through its globals
 fprintf('MATLAB %s, signal and vortex windows in %s\n', version, voxdir);
 cd(voxdir);
 nfail = 0;
@@ -73,9 +73,10 @@ close(Hndl.noisefig);
 % 3. in VOX
 vox;
 set(Hndl.surfs, 'value', 0);
-NOISE = 1;
-compare('Fold Calc', 'foldcalc', @() get(Hndl.infofig.sig2(1), 'YData'));
-compare('Combi', 'combicalc', @() get(Hndl.infofig.sig2(1), 'YData'));
+compare('Fold Calc', 'foldcalc');
+set(Hndl.noise, 'value', 1);   % vortices, only in combi (Fold Calc shows a dummy result with them)
+vox('noise');
+compare('Combi', 'combicalc');
 check('Combi: window with the vortices', isfield(Hndl, 'noisefig') && ishghandle(Hndl.noisefig));
 
 vox('closevox');
@@ -86,18 +87,19 @@ else
     exit(1);
 end
 
-    function compare(label, action, shown)
+    function compare(label, action)
         off = calculate(0, 10, action, false);
         on  = calculate(1, 10, action, false);
         check(sprintf('%s: %d samples, same result with and without GRON', label, numel(on.y)), ...
             isequaln(on.y, off.y));
-        checkcurve(label, action, shown(), on);
+        checkcurve(label, action, on);
         on = calculate(1, 2000, action, true);
         check(sprintf('%s: Break after %d samples', label, numel(on.y)), numel(on.y) < 2*Fs);
-        checkcurve([label ', Break'], action, shown(), on);
+        checkcurve([label ', Break'], action, on);
     end
 
-    function checkcurve(label, action, curve, d)
+    function checkcurve(label, action, d)
+        curve  = get(Hndl.infofig.sig2(1), 'YData');
         signal = d.y;
         if strcmp(action, 'combicalc')
             signal = d.out.out_vf_voc_vek;

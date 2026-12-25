@@ -16,10 +16,11 @@ function voxwaterfall(action, t, y, maxstep, note)
 %   Both parts are normalized separately: the current one on the right to
 %   its own maximum, everything before the last compression on the left to
 %   the maximum of all samples so far. A vertical line separates them, and
-%   each part has its own axis with the sound pressure level of its largest
-%   deflection. The colour is the level (largest pressure within the last
-%   millisecond, 60 dB range) on the same scale for both parts. The next call
-%   of voxwaitbar shows the step; Break and Quit are handled there.
+%   each part has its own axis; the number at its upper end is the pressure
+%   [Pa] of the full height. The colour is the sound pressure level (largest
+%   pressure within the last millisecond, 60 dB range) on the same scale for
+%   both parts, see the colour bar. The next call of voxwaitbar shows the
+%   step; Break and Quit are handled there.
 %
 %   VOXWATERFALL('end', T, Y) after the calculation: all samples in one
 %   part. (MATLAB's waterfall draws every curve as one polygon; this took
@@ -76,7 +77,7 @@ if strcmp(action, 'end')
         w.peak = max(max(abs(y)));
         history(ax, t, y, n, w.peak, w.hold, 2000);
         set(ax, 'XLim', [0 max(t(n), eps)]);
-        levelaxis(ax, w.peak);
+        pressureaxis(ax, w.peak);
         colorrange(ax, w.peak);
         w.label = parttext(ax, t(1), y, w.peak, 'max.');
     end
@@ -109,7 +110,7 @@ elseif compress   % all samples so far, normalized to their maximum
     ax = Hndl.voctractfigplot;
     delete(findobj(ax, 'Type', 'patch'));
     history(ax, t, y, w.drawn, w.peak, w.hold, 300);
-    levelaxis(ax, w.peak);
+    pressureaxis(ax, w.peak);
     if isempty(w.border)
         w.left   = parttext(ax, t(1), y, w.peak, 'so far: max.');
         bottomtop = get(ax, 'YLim');   % line in front of all curves
@@ -145,7 +146,7 @@ if peak > w.scale
     end
     rightaxis(ax, w.scale);
     if w.first == 1   % nothing on the left yet: the same axis on both sides
-        levelaxis(ax, w.scale);
+        pressureaxis(ax, w.scale);
     end
 else
     w.pieces(end+1) = piece(ax, t, y, max(1, w.drawn):k, w.scale, w.hold);
@@ -182,7 +183,7 @@ end
 function ax = emptyaxes(w, rows)
 % axes without curves, with the names of the axes and the colour scale
 global Hndl %#ok<GVMIS> handles of all VOX windows
-delete(findobj(Hndl.voctractfig, 'Tag', 'levelright'));
+delete(findobj(Hndl.voctractfig, 'Tag', 'pressureright'));
 delete(findobj(Hndl.voctractfig, 'Type', 'colorbar'));
 ax = Hndl.voctractfigplot;
 cla(ax, 'reset');
@@ -198,7 +199,7 @@ text(ax, 0.5, -0.15, ['Time [ms]' w.note], 'Units', 'normalized', ...
     'HorizontalAlignment', 'center');
 text(ax, 1.06, 0.55, 'Position in the tract (1: glottis)', 'Units', 'normalized', ...
     'HorizontalAlignment', 'center', 'Rotation', 90);
-zlabel(ax, 'L [dB SPL]', 'Rotation', 0, 'HorizontalAlignment', 'right');
+zlabel(ax, 'p [Pa]', 'Rotation', 0, 'HorizontalAlignment', 'right');
 bar = colorbar(ax, 'Position', [0.92 0.16 0.015 0.74]);
 set(ax, 'Position', [0.1 0.16 0.68 0.74]);
 ylabel(bar, 'Sound pressure level L [dB SPL]');
@@ -213,24 +214,24 @@ function colorrange(ax, peak)
 set(ax, 'CLim', spl(peak) + [-60 0]);
 end
 
-function levelaxis(ax, scale)
-% axis on the left: the deflections -1 and 1 have the pressure SCALE
-set(ax, 'ZTick', [-1 1], 'ZTickLabel', compose('%.1f', spl(scale*[1 1])));
+function pressureaxis(ax, scale)
+% axis on the left: only its upper end has a number, the pressure SCALE
+set(ax, 'ZTick', 1, 'ZTickLabel', sprintf('%.3g', scale));
 end
 
 function rightaxis(ax, scale)
 % The same axis for the right part. The axes have only one of them (left), so
 % this one is drawn by narrow axes beside the numbers of the positions, as
 % high as the left one is in view(0,85).
-h = findobj(get(ax, 'Parent'), 'Tag', 'levelright');
+h = findobj(get(ax, 'Parent'), 'Tag', 'pressureright');
 if isempty(h)
     pos = get(ax, 'Position');
-    h = axes('Parent', get(ax, 'Parent'), 'Tag', 'levelright', ...
+    h = axes('Parent', get(ax, 'Parent'), 'Tag', 'pressureright', ...
         'Position', [pos(1)+1.06*pos(3), pos(2), 0.001, pos(4)*cosd(85)/(cosd(85)+sind(85))], ...
-        'YAxisLocation', 'right', 'XTick', [], 'YLim', [-1 1], 'YTick', [-1 1], ...
+        'YAxisLocation', 'right', 'XTick', [], 'YLim', [-1 1], 'YTick', 1, ...
         'TickDir', 'out', 'Color', 'none', 'FontSize', get(ax, 'FontSize'));
 end
-set(h, 'YTickLabel', compose('%.1f', spl(scale*[1 1])));
+set(h, 'YTickLabel', sprintf('%.3g Pa', scale));
 end
 
 function h = parttext(ax, x, y, peak, name)
