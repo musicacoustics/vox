@@ -11,6 +11,8 @@ function voxtest_break(voxdir)
 %   - Break is processed within 1 s (the displays, which process it, are
 %     updated at most every 0.2 s)
 %   - Quit in Fold Calc: no new result
+%   - Combi, Break between the check in combicalc and the fold step (put into
+%     foldsig.m of this copy): stops after this sample (#89)
 %   Run it hidden (see runvoxtests).
 
 global TMAX GRONF Hndl figdata Fs %#ok<GVMIS> VOX is driven through its globals
@@ -49,6 +51,17 @@ calculate(5000, 'foldcalc', 'quit');
 after = dir(file);
 check(sprintf('Quit in Fold Calc: no new result (after %.2f s)', lag), ...
     lag < 1 && before.datenum == after.datenum && before.bytes == after.bytes);
+
+lines = regexp(fileread('foldsig.m'), '\r?\n', 'split');
+start = find(startsWith(lines, 'global rho'), 1);
+lines = [lines(1:start), {'if ~Infold.flags.ALONE && isequal(Infold.k, 50), vox(''break''); end'}, lines(start+1:end)];
+fid = fopen('foldsig.m', 'w');
+fprintf(fid, '%s\n', lines{:});
+fclose(fid);
+clear foldsig
+y = calculate(20, 'combicalc', '');
+check(sprintf('Combi, Break before the fold step of sample 50: %d samples as in the complete calculation', numel(y)), ...
+    numel(y) == 50 && isequal(y, yc(1:50)));
 
 vox('closevox');
 if nfail == 0
