@@ -107,7 +107,7 @@ for model = 1:2
         S = voxtractvary('state');
         found = get(S.h.curvenow, 'YData');
         check(sprintf('model %d, aim %d: %.2f cm^2, value %.2f (original %.2f, best of the curve %.2f)', ...
-            model, aim, S.now, found, before, max(S.ygrid)), found >= max(S.ygrid) - 0.01 && found >= before - 0.01);
+            model, aim, S.now, found, before, max(S.ygrid)), found >= max(S.ygrid) - 0.01 && ~(found < before - 0.01));
     end
 end
 set(Hndl.TractMod.Mode, 'Value', 1);
@@ -132,6 +132,7 @@ choose(22);
 S = voxtractvary('state');
 check(sprintf('other vowel: %d cylinders, range %s Hz', numel(S.original), mat2str(S.range)), ...
     numel(S.original) == numel(areadata(22)) && isequal(S.radius, S.original) && S.range(1) < 2060 && S.range(2) > 2060);
+check(sprintf('/yy/: marked is the second resonance, %.0f Hz', get(S.h.peak, 'XData')), abs(get(S.h.peak, 'XData') - 2080) < 40);
 set(Hndl.INPUT, 'value', 4);
 vox('input');
 TMAX = 10;
