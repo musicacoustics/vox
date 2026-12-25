@@ -84,6 +84,25 @@ if ~ALONE
     Parfold.const.num_it = num_it;
 end
 
+% fold calc: matrices of writecontforc, writeimpulse and the phonovibrogram
+% in full length; growing by one row per sample took more and more time (#77)
+if ALONE
+    fullsize = zeros(num_it, MAXM);
+    fcxv_left = fullsize;        fcxm_left = fullsize;
+    fcxv_right = fullsize;       fcxm_right = fullsize;
+    fczv_left = fullsize;        fczm_left = fullsize;
+    fczv_right = fullsize;       fczm_right = fullsize;
+    timeA = fullsize;            massaxis = fullsize;
+    impulse_vx_left = fullsize;  impulse_mx_left = fullsize;
+    impulse_vx_right = fullsize; impulse_mx_right = fullsize;
+    impulse_vz_left = fullsize;  impulse_mz_left = fullsize;
+    impulse_vz_right = fullsize; impulse_mz_right = fullsize;
+    if GRONF && Infold.flags.PMON
+        VibroGramm = zeros(num_it, 2*MAXM);
+    end
+end
+ncalc = 0;   % number of calculated samples (less than num_it after Break)
+
 % this loop is not used when called from combicalc. it has its own loop
 for n = 1 : 1 : num_it
 
@@ -397,6 +416,8 @@ for n = 1 : 1 : num_it
     end
 
 
+    ncalc = n;
+
     % waitbar step -----------------------------------------------------
     if ALONE
         try
@@ -411,6 +432,21 @@ if ALONE
   end
 end
 
+% Break: only the calculated samples
+if ALONE && ncalc < num_it
+    fcxv_left = fcxv_left(1:ncalc,:);               fcxm_left = fcxm_left(1:ncalc,:);
+    fcxv_right = fcxv_right(1:ncalc,:);             fcxm_right = fcxm_right(1:ncalc,:);
+    fczv_left = fczv_left(1:ncalc,:);               fczm_left = fczm_left(1:ncalc,:);
+    fczv_right = fczv_right(1:ncalc,:);             fczm_right = fczm_right(1:ncalc,:);
+    timeA = timeA(1:ncalc,:);                       massaxis = massaxis(1:ncalc,:);
+    impulse_vx_left = impulse_vx_left(1:ncalc,:);   impulse_mx_left = impulse_mx_left(1:ncalc,:);
+    impulse_vx_right = impulse_vx_right(1:ncalc,:); impulse_mx_right = impulse_mx_right(1:ncalc,:);
+    impulse_vz_left = impulse_vz_left(1:ncalc,:);   impulse_mz_left = impulse_mz_left(1:ncalc,:);
+    impulse_vz_right = impulse_vz_right(1:ncalc,:); impulse_mz_right = impulse_mz_right(1:ncalc,:);
+end
+if ALONE && exist('VibroGramm', 'var')
+    VibroGramm = VibroGramm(1:MassTimeStep-1,:);
+end
 
 time = timeA;%mo
 

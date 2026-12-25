@@ -73,11 +73,13 @@ else
    end
 end
 
-testfexv1(n,1:MAXM) = fexv(1,:);
-testfexv2(n,1:MAXM) = fexv(2,:);
-testfexm1(n,1:MAXM) = fexm(1,:);
-testfexm2(n,1:MAXM) = fexm(2,:);
-testfezv1(n,1:MAXM) = fezv(1,:);
-testfezv2(n,1:MAXM) = fezv(2,:);
-testfezm1(n,1:MAXM) = fezm(1,:);
-testfezm2(n,1:MAXM) = fezm(2,:);
+if GRON   % only for the display in siggi; one more row per sample
+   testfexv1(n,1:MAXM) = fexv(1,:);
+   testfexv2(n,1:MAXM) = fexv(2,:);
+   testfexm1(n,1:MAXM) = fexm(1,:);
+   testfexm2(n,1:MAXM) = fexm(2,:);
+   testfezv1(n,1:MAXM) = fezv(1,:);
+   testfezv2(n,1:MAXM) = fezv(2,:);
+   testfezm1(n,1:MAXM) = fezm(1,:);
+   testfezm2(n,1:MAXM) = fezm(2,:);
+end
