@@ -583,6 +583,9 @@ switch action
       %====================================================================================
       % refresh callback
    case 'refresh'
+      if ~(isfield(Hndl, 'ModTractFig') && any(ishghandle(Hndl.ModTractFig)))
+         return	% the user has closed the window (#88)
+      end
       set(0,'CurrentFigure',Hndl.ModTractFig)
       data = get(Hndl.figureNumber, 'UserData');
       data.properties.mode = get(Hndl.TractMod.Mode,'Value');	% tract or stairs

@@ -559,6 +559,12 @@ switch action
         vowelname   = vowelstring(vowel, 2:3);
         [data.radius, data.spacing] = areadata(vowel);
         set(Hndl.figureNumber, 'UserData',data);
+        if get(Hndl.ModTract,'value') ==  1 && ~(isfield(Hndl, 'ModTractFig') && any(ishghandle(Hndl.ModTractFig)))
+            % the user has closed the editor window: the new vowel is not
+            % modified, its results have their normal names (#88)
+            MODTRACT = 0;
+            set(Hndl.ModTract, 'value', 0);
+        end
         if get(Hndl.ModTract,'value') ==  1
             data = get(Hndl.figureNumber, 'UserData');
             ModTractstr = vowelstring;
