@@ -14,6 +14,26 @@ Infold.combicalc = 1;
 % FE mode, which read FE*.txt here and in parameterfile_var)
 controlname = voxcontrolfile();
 
+% stairs: the sample frequency has to be an integer part of the rate of the
+% tract model, which depends on the vowel; set the nearest one (#79; was an
+% error in the time loop, "Fs must be 67803/n", that left VOX locked). The
+% field keeps the frequency chosen by the user for the next vowels.
+if get(Hndl.TractCalcMode, 'Value') ==  1
+    chosenrate = Fs;
+    lastchange = getappdata(Hndl.FsStr, 'voxcombirate');   % [chosen, set]
+    if ~isempty(lastchange) && lastchange(2) ==  Fs
+        chosenrate = lastchange(1);
+    end
+    [combirate, countmax] = voxcombirate(get(Hndl.VOWEL, 'value'), chosenrate);
+    if combirate ~=  Fs
+        fprintf('combi: sample frequency changed from %g to %g Hz, it has to fit the vocal tract of this vowel (stairs)\n', Fs, combirate);
+        Fs = combirate;
+        set(Hndl.FsStr, 'String', num2str(Fs));
+        set(Hndl.Fs, 'value', Fs);
+        setappdata(Hndl.FsStr, 'voxcombirate', [chosenrate, combirate]);
+    end
+end
+
 % combicalc loop init
 n_samples = ceil(TMAX/1000*Fs);%mo: /1000 für ms
 t         = [0:n_samples-1]/Fs;   % time beam for graphic display
@@ -280,22 +300,7 @@ if n_samples > 0
                 % == == == == == == == == == == == == == == == == == == == == == == == == == == =
                 % loop for calculation of countmax*tractsignal
                 % == == == == == == == == == == == == == == == == == == == == == == == == == == =
-                % test if sampling rate is appropriate
-                vowel = get(Hndl.VOWEL,'value');
-                if vowel < 11
-                    FsRef = 88200;
-                elseif vowel < 15
-                    FsRef = 67803;
-                else
-                    FsRef = 117489;
-                end
-                if rem(FsRef, Fs) ~=  0  % test if n*Fs = 88200
-                    error(['Fs must be ' num2str(FsRef) '/n, n = INT']);
-                    %          close(Hndl.mainwaitfigure);  % close waitbar
-                    %          vox('quit');
-                else
-                    countmax = FsRef/Fs;
-                end;
+                % (countmax steps per sample, see voxcombirate)
                 for count = 1:countmax
                     %          [p_out_all(ii,:), pin_gl_ac, PARTRACT] = tractsig(ii, ...
                     %            PARTRACT, vowelname, glotarea, out_vf_voc, PARNOISE);
