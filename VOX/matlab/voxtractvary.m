@@ -12,6 +12,8 @@ function varargout = voxtractvary(action)
 %        highest level of a maximum, most energy, or strongest maximum at a
 %        target frequency; the curve has a gap where the range contains no
 %        maximum
+%      - lower plot: how loud the resonance is for every value of what is
+%        varied (orange: now); its highest point is the best value
 %      - "Find maximum" sets the best lip opening, "Play" shows all of them,
 %        "Original shape" returns to the data of the vowel
 %   The button "Helmholtz" (#84) replaces the mouth cavity and the lips by a
@@ -19,8 +21,9 @@ function varargout = voxtractvary(action)
 %   lumped element, see voxhelmholtz). So three curves can be compared: the
 %   original data, the shape in the model of the editor, and the same back
 %   part with the resonator.
-%      - fields for volume V, length l and area A of the neck; a new value of
-%        the resonance frequency changes A
+%      - fields for the volume V of the mouth cavity, the equivalent vocal
+%        tract area A at the lips and the length l of the lips (the neck of
+%        the resonator); a new value of the resonance frequency changes A
 %      - the popup menu "Vary" selects what the slider, the search and
 %        "Play" change: the lip opening of the shape, or A, l or V
 %      - "From shape" takes the resonator from the shape, "To shape" writes
@@ -412,7 +415,8 @@ Lr  = 20*log10(abs(transfer(S, S.radius, fr))) - S.ref;
 set(S.h.now, 'XData', f, 'YData', L);
 set(S.h.peak, 'XData', fpeak, 'YData', peak);
 set(S.h.rangearea, 'XData', S.range([1 2 2 1]), 'YData', [-45 -45 25 25]);
-set(S.h.title, 'String', ['now: ' peaktext(peak, fpeak)]);
+set(S.h.rangetext, 'Position', [S.range(1) + 30, -44, 0]);
+set(S.h.title, 'String', ['shape now: ' peaktext(peak, fpeak)]);
 
 % resonator at the end of the back part
 on = ~isempty(S.H);
@@ -468,8 +472,12 @@ end
 y    = S.ygrid;
 ynow = aimvalue(S, S.now);
 set(S.h.curvenow, 'XData', S.now, 'YData', ynow);
-labels = {'Level [dB]', 'Energy [dB]', '- |peak - target| [Hz]'};
-units  = {'Lip opening [cm^2]', 'Area A of the neck [cm^2]', 'Length l of the neck [mm]', 'Volume V [cm^3]'};
+labels = {'Level [dB]', 'Energy [dB]', 'Distance [Hz]'};
+units  = {'Lip opening [cm^2]', 'Equivalent vocal tract area at the lips, A [cm^2]', ...
+    'Equivalent length of the lips, l [mm]', 'Volume of the mouth cavity, V [cm^3]'};
+heads  = {'How loud is the resonance for each value?', 'Energy in the search range for each value', ...
+    'Distance of the resonance to the target for each value'};
+voxsetchanged(S.h.curvetitle, 'String', [heads{S.aim} '  \color[rgb]{0.957 0.447 0.188}\bullet now']);
 voxsetchanged(get(S.h.axcurve, 'YLabel'), 'String', labels{S.aim});
 voxsetchanged(get(S.h.axcurve, 'XLabel'), 'String', units{S.vary});
 if all(isnan(y)), y = 0; end
@@ -546,17 +554,19 @@ S.h.withresonator = line(ax, 0, 0, 'Color', green, 'LineWidth', 1.5, 'Visible', 
 S.h.peak      = line(ax, 0, 0, 'Color', blue, 'LineStyle', 'none', 'Marker', 'o', 'MarkerFaceColor', blue);
 S.h.title     = text(ax, 100, 21, '', 'Color', blue, 'FontWeight', 'bold');   % no title and legend: they are slow
 S.h.title2    = text(ax, 100, 14, '', 'Color', green, 'FontWeight', 'bold', 'Visible', 'off');
-text(ax, 4950, 21, 'original data', 'Color', grey, 'HorizontalAlignment', 'right');
+text(ax, 4950, 21, 'original data', 'Color', grey, 'FontWeight', 'bold', 'HorizontalAlignment', 'right');
+S.h.rangetext = text(ax, 1500, -44, 'search range', 'Color', grey, 'VerticalAlignment', 'bottom');
 xlabel(ax, 'Frequency [Hz]');
 ylabel(ax, 'Level in 1 m [dB]');
 
-ax = axes('Parent', P, 'Position', [0.10 0.415 0.50 0.125], 'Box', 'off', 'NextPlot', 'add', ...
+ax = axes('Parent', P, 'Position', [0.10 0.405 0.50 0.105], 'Box', 'off', 'NextPlot', 'add', ...
     'XScale', 'log', 'XTick', [0.1 0.2 0.5 1 2 5 10 20 50 100], 'YGrid', 'on', 'HandleVisibility', 'off');
 S.h.axcurve  = ax;
 S.h.curve    = line(ax, 1, 0, 'Color', blue, 'LineWidth', 1.5);
+S.h.curvetitle = text(ax, 0, 1.13, '', 'Units', 'normalized', 'FontWeight', 'bold', 'VerticalAlignment', 'bottom');
 S.h.curvenow = line(ax, 1, 0, 'Color', orange, 'LineStyle', 'none', 'Marker', 'o', 'MarkerFaceColor', orange);
 
-S.h.list = control(P, 'text', [0.62 0.41 0.38 0.14], '', '', 'list');
+S.h.list = control(P, 'text', [0.62 0.39 0.38 0.14], '', '', 'list');
 set(S.h.list, 'HorizontalAlignment', 'left', 'FontName', 'FixedWidth');
 
 % rows of controls, from the top
@@ -571,7 +581,10 @@ control(P, 'text', [0.45 y 0.07 0.04], 'mm   A =', '', '');
 S.h.area = control(P, 'edit', [0.52 y 0.08 0.05], '', 'resonator', 'area');
 control(P, 'text', [0.60 y 0.07 0.04], 'cm²   f =', '', '');
 S.h.frequency = control(P, 'edit', [0.67 y 0.08 0.05], '', 'tune', 'frequency');
-set(S.h.frequency, 'TooltipString', 'Resonance frequency; a new value changes the area A of the neck');
+set(S.h.frequency, 'TooltipString', 'Resonance frequency; a new value changes the area A');
+set(S.h.volume, 'TooltipString', 'Volume of the mouth cavity between tongue and lips');
+set(S.h.length, 'TooltipString', 'Equivalent length of the lips');
+set(S.h.area, 'TooltipString', 'Equivalent vocal tract area at the lips');
 control(P, 'text', [0.75 y 0.04 0.04], 'Hz', '', '');
 S.h.fromshape = control(P, 'pushbutton', [0.79 y 0.105 0.05], 'From shape', 'fromshape', 'fromshape');
 S.h.toshape = control(P, 'pushbutton', [0.895 y 0.095 0.05], 'To shape', 'toshape', 'toshape');
@@ -580,7 +593,7 @@ set(S.h.toshape, 'TooltipString', 'Writes the resonator into the area function, 
 y = 0.185;
 control(P, 'text', [0.02 y 0.06 0.04], 'Vary', '', '');
 S.h.vary = control(P, 'popup', [0.08 y 0.20 0.05], ...
-    {'lip opening', 'Helmholtz: A', 'Helmholtz: l', 'Helmholtz: V'}, 'vary', 'vary');
+    {'lip opening', 'Helmholtz: area A', 'Helmholtz: length l', 'Helmholtz: volume V'}, 'vary', 'vary');
 S.h.slider = control(P, 'slider', [0.30 y+0.005 0.50 0.045], '', 'slider', 'slider');
 set(S.h.slider, 'TooltipString', 'Lip opening: scales the last 1 cm of the vocal tract');
 addlistener(S.h.slider, 'ContinuousValueChange', @(~, ~) voxtractvary('slide'));
@@ -610,6 +623,9 @@ S.h.arealips = line(area, 0, 0, 'Color', orange, 'LineWidth', 2.5, 'HitTest', 'o
     'PickableParts', 'none', 'HandleVisibility', 'off');
 S.h.arearesonator = line(area, 0, 0, 'Color', green, 'LineWidth', 1.5, 'HitTest', 'off', ...
     'PickableParts', 'none', 'HandleVisibility', 'off', 'Visible', 'off');
+S.h.areatext = text(area, 0, -0.17, ['\bf\color[rgb]{0.145 0.490 0.878}shape now   ' ...
+    '\color[rgb]{0.65 0.65 0.65}original data   \color[rgb]{0.957 0.447 0.188}lips   ' ...
+    '\color[rgb]{0 0.65 0.53}Helmholtz resonator'], 'Units', 'normalized', 'HitTest', 'off', 'HandleVisibility', 'off');
 uistack(S.h.areaoriginal, 'bottom');
 set(fig, 'CurrentAxes', area);             % areas3 draws the tubes into gca
 
@@ -632,7 +648,7 @@ end
 function closepanel(fig, S)
 % editor as before
 set(get(S.h.left, 'Children'), 'Parent', fig);
-delete([S.h.left, S.h.right, S.h.areaoriginal, S.h.arealips, S.h.arearesonator]);
+delete([S.h.left, S.h.right, S.h.areaoriginal, S.h.arealips, S.h.arearesonator, S.h.areatext]);
 pos = get(fig, 'Position');
 set(fig, 'Position', [S.position(1:2) + pos(1:2) - S.opened(1:2), S.position(3:4)]);   % + movement by the user
 rmappdata(fig, 'voxtractvary');

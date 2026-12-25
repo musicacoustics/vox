@@ -24,6 +24,11 @@ is tuned to the resonance of the cavity behind the tongue, and vowels between
 | blue | present shape in the model of the editor: stairs (Kelly-Lochbaum) or tubes (cones) |
 | green | the same back part of the tract with a Helmholtz resonator as mouth |
 
+Orange marks the lips in the area function and the present value in the lower
+plot. The **lower plot** shows how loud the resonance is for every possible
+value of what is varied, for example for every lip opening; its highest point
+is the best value.
+
 The levels are sound pressures in 1 m distance for the same glottal flow,
 relative to the maximum of the original data within the range. The pressure
 at the mouth, which Tract Calc shows, is no measure for this: it also rises
@@ -36,13 +41,15 @@ when nearly closed lips keep the sound inside.
 - cavity: from the tongue constriction (smallest area more than 3 cm above
   the glottis) to the lips; it begins where the area exceeds the geometric
   mean of the constriction and the largest area in front of it
-- neck: the last 1 cm; its area A has the acoustic mass of the lips
+- lips (the neck of the resonator): the last 1 cm, length l. A is the
+  equivalent vocal tract area at the lips: a tube of the area A and the
+  length l has the same acoustic mass as the lips
 - f = c/(2 pi) sqrt(A/(V (l + D r))), r = sqrt(A/pi), D = 1 for the radiation
   "low f" of VOX, 8/(3 pi) for "all f" (piston in a wall)
 
 V, l and A can be entered; a new f changes A. In the transfer function the
 resonator is a lumped element at the end of the back part: compliance of the
-cavity, mass of the neck, radiation and wall losses of the model. **To
+cavity, mass of the lips, radiation and wall losses of the model. **To
 shape** writes it as two cylinders into the area function.
 
 Limits: a cavity is a lumped element only if it is short compared with the
