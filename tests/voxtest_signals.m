@@ -114,9 +114,8 @@ end
         set(Hndl.DurationStr, 'string', num2str(ms));
         vox('refreshDuration', 'strsli');
         if stop
-            timerobj = timer('StartDelay', 3, 'TimerFcn', @(~, ~) vox('break'));
+            timerobj = voxbreaktimer;
             cleanup = onCleanup(@() delete(timerobj));
-            start(timerobj);
         end
         rng(1);   % noise
         evalc('vox(action)');

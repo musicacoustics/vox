@@ -359,7 +359,7 @@ if n_samples > 0
         minareamm(ii)        = minarea*1e6;
         rvocmm(ii)           = pi*Infold.rvoc^2*1e6;
         ys0(ii)              = Infold.ptg;
-        sum_uccm(ii)         = PARFOLD.var.flow*1e6;
+        sum_uccm(ii)         = PARFOLD.var.flow*1e6; %#ok<SAGROW> as the vectors above
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % Graphic output of intermediate signals
