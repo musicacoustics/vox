@@ -149,8 +149,8 @@ if n_samples > 0
             break
         end
         Infold.k = ii;      % parameter for foldsig
-        if ii ==  1 || ii ==  n_samples
-            voxdrawdue('reset');   % siggi draws the masses for this sample (#77)
+        if ii ==  n_samples
+            voxdrawdue('reset');   % siggi draws the masses for the last sample (#77)
         end
 
 
