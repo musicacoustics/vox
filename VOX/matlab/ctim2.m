@@ -92,7 +92,7 @@ if ii == 0	% stand alone calculation: impulse response
    z_out = zeros(1,ntmax);
    y_out_all = zeros(nt+1,ntmax);
    nupdate = max(1, round(ntmax/100));	% pressure over the tract every 1 percent
-   voxwaterfall('start', ntmax, t(end));
+   voxwaterfall('start', ntmax, t(end), inf, ' after an impulse of 1 Pa (94 dB SPL) at the glottis');
    for n = 1:ntmax
       if BRK, break, end  % makes it possible to end calculation
       [PARCTIM, y_out(n), z_out(n), y_out_all(:,n), fw, bw] ...

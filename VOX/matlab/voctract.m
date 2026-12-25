@@ -139,7 +139,13 @@ pmr2.junction(1).time(1)=dirac;
 Hndl.voctractwaitbar = voxwaitbar(0,'Calculating impulse response...');
 
 BRK = 0;
-voxwaterfall('start', loop, loop*dt);
+voxwaterfall('start', loop, 1000*loop*dt, inf, ' after an impulse of 1 Pa (94 dB SPL) at the glottis');
+% full length, cut after Break (they grew with every sample, #77)
+t          = zeros(1, loop);
+h_calc_out = zeros(1, loop);
+z_calc_out = zeros(1, loop);
+h_calc_all = zeros(lastj, loop);
+ncalc      = 0;
 
 for z=1:loop
 
@@ -177,7 +183,7 @@ for z=1:loop
    end
 
    if GRONT
-      voxwaterfall(z, t, h_calc_all);   % draws only the new samples (#77)
+      voxwaterfall(z, 1000*t, h_calc_all);   % draws only the new samples (#77)
    end;
 
 
@@ -265,11 +271,16 @@ for z=1:loop
          = damp*ppl2.junction(i).time(1);
    end
 
+   ncalc = z;
 end
 
 BRK = 0;
+t          = t(1:ncalc);
+h_calc_out = h_calc_out(1:ncalc);
+z_calc_out = z_calc_out(1:ncalc);
+h_calc_all = h_calc_all(:, 1:ncalc);
 if GRONT
-   voxwaterfall('end', t, h_calc_all);
+   voxwaterfall('end', 1000*t, h_calc_all);
 end
 
 out.t         = t;

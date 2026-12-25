@@ -1,43 +1,51 @@
-function voxwaterfall(action, t, y, maxstep)
+function voxwaterfall(action, t, y, maxstep, note)
 %VOXWATERFALL  Waterfall plot of the vocal tract during the calculation
-%   VOXWATERFALL('start', N, TMAX, MAXSTEP) before a calculation of N
-%   samples that ends at the time TMAX; at most MAXSTEP samples (default:
-%   no limit) are calculated between two pictures.
+%   VOXWATERFALL('start', N, TMAX, MAXSTEP, NOTE) before a calculation of N
+%   samples that ends at the time TMAX [ms]; at most MAXSTEP samples (inf:
+%   no limit) are calculated between two pictures. NOTE stands behind the
+%   name of the time axis.
 %
 %   VOXWATERFALL(K, T, Y) after the calculation of sample K: T contains the
-%   times and Y the pressures (one row per position in the tract) up to
-%   sample K or longer. Every step draws only the new piece of the curves.
-%   (Before #77 the whole plot was deleted and drawn again for every sample,
-%   which took longer and longer.) The time axis first shows 1/8 of the
-%   duration. When the curves reach its end, the plot is compressed to the
-%   left half within some steps and goes on in the right half, until the
+%   times [ms] and Y the pressures [Pa] (one row per position in the tract)
+%   up to sample K or longer. Every step draws only the new piece of the
+%   curves. (Before #77 the whole plot was deleted and drawn again for every
+%   sample, which took longer and longer.) The time axis first shows 1/8 of
+%   the duration. When the curves reach its end, the plot is compressed to
+%   the left half within some steps and goes on in the right half, until the
 %   axis shows the whole duration.
 %   Both parts are normalized separately: the current one on the right to
 %   its own maximum, everything before the last compression on the left to
-%   the maximum of all samples so far. A vertical line separates them, the
-%   maxima stand above the plot, and each part has its own pressure axis, at
-%   the left and at the right edge. The next call of voxwaitbar shows the
-%   step; Break and Quit are handled there.
+%   the maximum of all samples so far. A vertical line separates them, and
+%   each part has its own axis with the sound pressure level of its largest
+%   deflection. The colour is the level (largest pressure within the last
+%   millisecond, 60 dB range) on the same scale for both parts. The next call
+%   of voxwaitbar shows the step; Break and Quit are handled there.
 %
-%   VOXWATERFALL('end', T, Y) after the calculation: plot of all samples
-%   with the MATLAB function waterfall, not normalized, as before #77.
+%   VOXWATERFALL('end', T, Y) after the calculation: all samples in one
+%   part. (MATLAB's waterfall draws every curve as one polygon; this took
+%   2 s for 1800 and 13 s for 8800 samples.)
 %
 %   See also voctract, ctim2, combicalc, voxwaitbar.
 
 global Hndl %#ok<GVMIS> handles of all VOX windows
 % ntotal, tend, limit   samples in total, end time, limit of the step
+% hold                  samples within 1 ms (level)
 % drawn, first          last sample drawn, first sample of the right part
 % goal, shown           end of the time axis: aim and shown
 % scale, pieces, label  right part: pressure of the height 1, patches, text
 % border, left          vertical line, text of the left part
+% peak                  largest pressure so far
 persistent w
 
 if strcmp(action, 'start')
-    w = struct('ntotal', t, 'tend', y, 'limit', inf, 'drawn', 0, 'first', 1, ...
-        'goal', y/8, 'shown', y/8, 'scale', 0, 'pieces', [], 'label', [], ...
-        'border', [], 'left', []);
+    w = struct('ntotal', t, 'tend', y, 'limit', inf, 'hold', max(1, round(t/y)), ...
+        'drawn', 0, 'first', 1, 'goal', y/8, 'shown', y/8, 'scale', 0, ...
+        'pieces', [], 'label', [], 'border', [], 'left', [], 'peak', 0, 'note', '');
     if nargin > 3
         w.limit = maxstep;
+    end
+    if nargin > 4
+        w.note = note;
     end
     return
 end
@@ -46,11 +54,15 @@ isopen = isfield(Hndl, 'voctractfig') && ishghandle(Hndl.voctractfig) ...
     && ishghandle(Hndl.voctractfigplot);
 
 if strcmp(action, 'end')
-    if isopen
-        delete(findobj(Hndl.voctractfig, 'Tag', 'pressureright'));
-        waterfall(Hndl.voctractfigplot, t, 1:size(y, 1), y);
-        view(Hndl.voctractfigplot, 0, 85)
-        grid(Hndl.voctractfigplot, 'off')
+    if isopen && ~isempty(t)
+        ax = emptyaxes(w, size(y, 1));
+        n  = numel(t);
+        w.peak = max(max(abs(y)));
+        history(ax, t, y, n, w.peak, w.hold, 2000);
+        set(ax, 'XLim', [0 max(t(n), eps)]);
+        levelaxis(ax, w.peak);
+        colorrange(ax, w.peak);
+        w.label = parttext(ax, t(1), y, w.peak, 'max.');
     end
     return
 end
@@ -67,7 +79,6 @@ if ~isopen
     Hndl.voctractfigplot = axes('Parent', Hndl.voctractfig);
     w.drawn = 0;
 end
-ax = Hndl.voctractfigplot;
 
 compress = false;
 while w.goal < w.tend && t(k) >= 0.98*w.goal
@@ -75,94 +86,153 @@ while w.goal < w.tend && t(k) >= 0.98*w.goal
     compress = true;
 end
 if w.drawn == 0   % empty axes (new, or with the plot of the last calculation)
-    cla(ax, 'reset');
-    delete(findobj(Hndl.voctractfig, 'Tag', 'pressureright'));
-    set(ax, 'ZLim', [-1 1], 'CLim', [-1 1]);
-    view(ax, 0, 85)
+    ax = emptyaxes(w, size(y, 1));
     w.shown = w.goal;
     set(ax, 'XLim', [0 w.shown]);
     [w.label, w.border, w.left] = deal([]);
-    w = newpart(w, ax, t, y, 1);
+    w.peak = 0;
+    w = newpart(w, 1);
 elseif compress   % all samples so far, normalized to their maximum
+    ax = Hndl.voctractfigplot;
     delete(findobj(ax, 'Type', 'patch'));
-    peak = max(max(abs(y(:, 1:w.drawn))));
-    history(ax, t, y, w.drawn, peak);
-    set(ax, 'ZTick', [-1 1], 'ZTickLabel', compose('%.3g', peak*[-1 1]));
+    history(ax, t, y, w.drawn, w.peak, w.hold, 300);
+    levelaxis(ax, w.peak);
     if isempty(w.border)
-        w.left   = w.label;   % the text of the first part stays on the left
-        w.label  = [];
+        w.left   = parttext(ax, t(1), y, w.peak, 'so far: max.');
         bottomtop = get(ax, 'YLim');   % line in front of all curves
         w.border = line(ax, [0 0 0], bottomtop([1 1 2]), [-1 1 1], ...
             'Color', get(ax, 'XColor'), 'LineWidth', 1.5);
     end
-    set(w.left, 'String', sprintf('so far: max. %.3g', peak));
+    set(w.left, 'String', leveltext('so far: max.', w.peak));
     set(w.border, 'XData', t(w.drawn)*[1 1 1]);
-    w = newpart(w, ax, t, y, w.drawn);
-elseif w.shown < w.goal   % 8 steps for the factor 2
-    w.shown = min(w.goal, w.shown*2^(1/8));
-    set(ax, 'XLim', [0 w.shown]);
+    set(w.label, 'Position', textposition(t(w.drawn), y));
+    w = newpart(w, w.drawn);
+else
+    ax = Hndl.voctractfigplot;
+    if w.shown < w.goal   % 8 steps for the factor 2
+        w.shown = min(w.goal, w.shown*2^(1/8));
+        set(ax, 'XLim', [0 w.shown]);
+    end
 end
 
 % current part: draw it again only if a new maximum does not fit any more
 peak = max(max(abs(y(:, max(1, w.drawn):k))));
+if peak > w.peak
+    w.peak = peak;
+    colorrange(ax, peak);
+end
 if peak > w.scale
     w.scale = 1.1*peak;
     delete(w.pieces);
-    w.pieces = piece(ax, t, y, w.first:k, w.scale);
-    set(w.label, 'String', sprintf('now: max. %.3g', peak));
+    w.pieces = piece(ax, t, y, w.first:k, w.scale, w.hold);
+    if isempty(w.label)
+        w.label = parttext(ax, t(w.first), y, peak, 'now: max.');
+    else
+        set(w.label, 'String', leveltext('now: max.', peak));
+    end
     rightaxis(ax, w.scale);
     if w.first == 1   % nothing on the left yet: the same axis on both sides
-        set(ax, 'ZTick', [-1 1], 'ZTickLabel', compose('%.3g', w.scale*[-1 1]));
+        levelaxis(ax, w.scale);
     end
 else
-    w.pieces(end+1) = piece(ax, t, y, max(1, w.drawn):k, w.scale);
+    w.pieces(end+1) = piece(ax, t, y, max(1, w.drawn):k, w.scale, w.hold);
 end
 w.drawn = k;
 voxwaitbar('show');
 end
 
-function w = newpart(w, ax, t, y, first)
+function w = newpart(w, first)
 % the right part starts at the sample FIRST with its own scale
 w.first  = first;
 w.scale  = 0;
 w.pieces = gobjects(1, 0);
-position = [t(first), size(y, 1) + 1, 1];   % above the plot
-if isempty(w.label)
-    w.label = text(ax, position(1), position(2), position(3), '', ...
-        'VerticalAlignment', 'bottom', 'Clipping', 'off');
-else
-    set(w.label, 'Position', position);
 end
+
+function ax = emptyaxes(w, rows)
+% axes without curves, with the names of the axes and the colour scale
+global Hndl %#ok<GVMIS> handles of all VOX windows
+delete(findobj(Hndl.voctractfig, 'Tag', 'levelright'));
+delete(findobj(Hndl.voctractfig, 'Type', 'colorbar'));
+ax = Hndl.voctractfigplot;
+cla(ax, 'reset');
+set(ax, 'Position', [0.1 0.16 0.68 0.74], 'ZLim', [-1 1]);
+view(ax, 0, 85)
+if rows <= 12   % tubes: no fractions of a position
+    set(ax, 'YTick', 1:rows);
+end
+map = parula(256);
+colormap(ax, map(1:225, :));   % without the bright yellow
+% in this view xlabel and ylabel would lie on the numbers of the axes
+text(ax, 0.5, -0.15, ['Time [ms]' w.note], 'Units', 'normalized', ...
+    'HorizontalAlignment', 'center');
+text(ax, 1.06, 0.55, 'Position in the tract (1: glottis)', 'Units', 'normalized', ...
+    'HorizontalAlignment', 'center', 'Rotation', 90);
+zlabel(ax, 'L [dB SPL]', 'Rotation', 0, 'HorizontalAlignment', 'right');
+bar = colorbar(ax, 'Position', [0.92 0.16 0.015 0.74]);
+set(ax, 'Position', [0.1 0.16 0.68 0.74]);
+ylabel(bar, 'Sound pressure level L [dB SPL]');
+end
+
+function L = spl(p)
+% sound pressure level [dB], reference 20 uPa
+L = 20*log10(max(abs(p), 1e-9)/20e-6);
+end
+
+function colorrange(ax, peak)
+set(ax, 'CLim', spl(peak) + [-60 0]);
+end
+
+function levelaxis(ax, scale)
+% axis on the left: the deflections -1 and 1 have the pressure SCALE
+set(ax, 'ZTick', [-1 1], 'ZTickLabel', compose('%.1f', spl(scale*[1 1])));
 end
 
 function rightaxis(ax, scale)
-% Pressure axis of the right part: SCALE has the height 1. The axes have only
-% one pressure axis (left), so this one is drawn by narrow axes beside the
-% numbers of the positions, as high as the left one is in view(0,85).
-h = findobj(get(ax, 'Parent'), 'Tag', 'pressureright');
+% The same axis for the right part. The axes have only one of them (left), so
+% this one is drawn by narrow axes beside the numbers of the positions, as
+% high as the left one is in view(0,85).
+h = findobj(get(ax, 'Parent'), 'Tag', 'levelright');
 if isempty(h)
     pos = get(ax, 'Position');
-    h = axes('Parent', get(ax, 'Parent'), 'Tag', 'pressureright', ...
-        'Position', [pos(1)+1.05*pos(3), pos(2), 0.001, pos(4)*cosd(85)/(cosd(85)+sind(85))], ...
+    h = axes('Parent', get(ax, 'Parent'), 'Tag', 'levelright', ...
+        'Position', [pos(1)+1.06*pos(3), pos(2), 0.001, pos(4)*cosd(85)/(cosd(85)+sind(85))], ...
         'YAxisLocation', 'right', 'XTick', [], 'YLim', [-1 1], 'YTick', [-1 1], ...
         'TickDir', 'out', 'Color', 'none', 'FontSize', get(ax, 'FontSize'));
 end
-set(h, 'YTickLabel', compose('%.3g', scale*[-1 1]));
+set(h, 'YTickLabel', compose('%.1f', spl(scale*[1 1])));
 end
 
-function history(ax, t, y, n, peak)
-% Samples 1 to N of all curves; pressure PEAK has the height 1. At most 300
-% columns: each shows the largest pressure of its block of samples, so that
-% short impulses stay visible. Curtains of quadrilaterals and separate curves
-% are drawn three times faster than the polygons of PIECE with 300 corners.
+function h = parttext(ax, x, y, peak, name)
+% text above the part that starts at the time x
+pos = textposition(x, y);
+h = text(ax, pos(1), pos(2), pos(3), leveltext(name, peak), ...
+    'VerticalAlignment', 'bottom', 'Clipping', 'off');
+end
+
+function pos = textposition(x, y)
 rows = size(y, 1);
-m    = ceil(n/300);
+pos  = [x, rows + 0.03*(rows - 1), 1];
+end
+
+function str = leveltext(name, peak)
+str = sprintf('%s %.1f dB SPL', name, spl(peak));
+end
+
+function history(ax, t, y, n, peak, hold, maxcols)
+% Samples 1 to N of all curves; pressure PEAK has the height 1. At most
+% MAXCOLS columns: each shows the largest pressure of its block of samples, so
+% that short impulses stay visible. Curtains of quadrilaterals and separate
+% curves are drawn much faster than long polygons as in PIECE.
+rows = size(y, 1);
+m    = ceil(n/maxcols);
 cols = ceil(n/m);
 p    = reshape(y(:, min(n, 1:m*cols)), rows, m, cols);
 high = max(p, [], 2);
 low  = min(p, [], 2);
 high(-low > high) = low(-low > high);
-p    = reshape(high, rows, cols)'/max(peak, realmin);
+p    = reshape(high, rows, cols)';
+L    = spl(movmax(abs(p), [ceil(hold/m)-1, 0], 1));
+p    = p/max(peak, realmin);
 X    = reshape(t(1 + round((0:cols-1)*(n-1)/max(1, cols-1))), [], 1)*ones(1, rows);
 Y    = ones(cols, 1)*(1:rows);
 corner  = reshape(1:cols*rows, cols, rows);
@@ -172,18 +242,21 @@ patch('Parent', ax, 'Vertices', [X(:) Y(:) p(:)-0.01; X(:) Y(:) -ones(cols*rows,
     'FaceColor', get(ax, 'Color'), 'EdgeColor', 'none');
 gap = nan(1, rows);
 patch('Parent', ax, 'XData', [X; gap], 'YData', [Y; gap], 'ZData', [p; gap], ...
-    'CData', [p; gap], 'FaceColor', 'none', 'EdgeColor', 'flat');
+    'CData', [L; gap], 'FaceColor', 'none', 'EdgeColor', 'flat');
 end
 
-function h = piece(ax, t, y, k, scale)
+function h = piece(ax, t, y, k, scale, hold)
 % Samples k of all curves as one patch, one column per curve with a curtain
-% down to -1, as waterfall draws them; pressure SCALE has the height 1. An
-% edge has the colour of its first corner; NaN hides the curtain's edges.
+% down to -1; pressure SCALE has the height 1. An edge has the colour of its
+% first corner; NaN hides the curtain's edges.
 rows = size(y, 1);
 p    = y(:, k)'/max(scale, realmin);
+from = max(1, k(1) - hold + 1);   % level: with the samples of the last ms
+L    = spl(movmax(abs(y(:, from:k(end))), [hold-1, 0], 2))';
+L    = L(k - from + 1, :);
 low  = -ones(1, rows);
 h = patch('Parent', ax, 'XData', reshape(t(k([1 1:end end])), [], 1)*ones(1, rows), ...
     'YData', ones(numel(k)+2, 1)*(1:rows), 'ZData', [low; p; low], ...
-    'CData', [nan(1, rows); p(1:end-1, :); nan(2, rows)], ...
+    'CData', [nan(1, rows); L(1:end-1, :); nan(2, rows)], ...
     'EdgeColor', 'flat', 'FaceColor', get(ax, 'Color'));
 end

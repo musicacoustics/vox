@@ -125,7 +125,7 @@ if n_samples > 0
             end
 
             Hndl.mainwaitfigure = voxwaitbar(0, 'Calculating combined fold/tract signal...');
-            voxwaterfall('start', n_samples, n_samples/Fs, 10);
+            voxwaterfall('start', n_samples, 1000*n_samples/Fs, 10);
 
             % why is this:
             BRK      = 0;
@@ -323,7 +323,7 @@ if n_samples > 0
                 Infold.pin_gl_ac = pin_gl_ac;
                 y_out_all(:,ii) = PARCTIM.p_boundaries;   % tube ends, glottis to mouth (sizetubes+1)
                 if (GRONT ==  1) | (GRONT ==  4)
-                    voxwaterfall(ii, t, y_out_all);   % draws only the new samples (#77)
+                    voxwaterfall(ii, 1000*t, y_out_all);   % draws only the new samples (#77)
                 end;
                 % p_out_mouth from ctim2: pressure at the mouth end (was
                 % y_out_all(sizetubes,ii), the left end of the last tube)
@@ -423,7 +423,7 @@ if n_samples > 0
 
     disp('loop end');
     if exist('y_out_all', 'var') && (GRONT ==  1 || GRONT ==  4)
-        voxwaterfall('end', t(1:size(y_out_all,2)), y_out_all);
+        voxwaterfall('end', 1000*t(1:size(y_out_all,2)), y_out_all);
     end
 
     % control file: pressure, tension, positions and area function back to
