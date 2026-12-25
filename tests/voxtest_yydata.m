@@ -1,7 +1,8 @@
 function voxtest_yydata(voxdir)
 %VOXTEST_YYDATA  Swedish /yy/ from published MRI and X-ray data (#86)
 %   voxtest_yydata(voxdir) works in voxdir (a copy of VOX/matlab):
-%   1. menu: one entry per vowel of areadata, the last three are /yy/
+%   1. menu: one entry per vowel of areadata, the last three are y1 to y3; the
+%      two characters that name the result files occur only once
 %   2. areadata: length, volume and lips of the published data
 %   3. resonances of the stairs model against the published ones: MRI against
 %      the formants of the same speaker (F2 within 3 %, F3 within 8 %), X-ray
@@ -9,6 +10,8 @@ function voxtest_yydata(voxdir)
 %      F1 is not compared, the walls of the model are rigid
 %   4. Tract Calc (stairs, tubes), Combi and the panel "Resonances" with the
 %      new vowels: finite signals, the marked resonance is the second one
+%   5. choosing a vowel again after the calculations: its own result and its
+%      own area function (all three had the same file, out_styy.mat)
 %   Run it hidden (see runvoxtests).
 
 global TMAX Hndl c rho Xi0 %#ok<GVMIS> VOX is driven through its globals
@@ -22,7 +25,9 @@ set(Hndl.surfs, 'value', 0);
 names = cellstr(get(Hndl.VOWEL, 'String'));
 sizes = arrayfun(@(v) numel(areadata(v)), 1:numel(names));
 check(sprintf('menu: %d vowels, the last: %s', numel(names), strjoin(names(end-2:end).', ', ')), ...
-    numel(names) == 24 && all(sizes > 0) && all(startsWith(names(22:24), '/yy/')) && ~any(startsWith(names(1:21), '/yy/')));
+    numel(names) == 24 && all(sizes > 0) && isequal(names(22:24), {'/y1/ (ny, est.)'; '/y2/ (ny, MRI)'; '/y3/ (ny, X-ray)'}));
+short = cellfun(@(s) s(2:3), names, 'UniformOutput', false);
+check(sprintf('names of the result files: %d for %d vowels', numel(unique(short)), numel(names)), numel(unique(short)) == numel(names));
 
 % 2) and 3) data
 %       length [cm], volume [cm^3], lips [cm^2], F2 and F3 [Hz], tolerance
@@ -73,9 +78,38 @@ for v = 23:24
     vox('modtract');
 end
 
+% 5) every vowel with its own result and shape
+duration(5);
+for value = [2 4]                    % Tract Calc, Combi
+    set(Hndl.INPUT, 'value', value);
+    vox('input');
+    r = cell(1, 3);
+    for pass = 1:2
+        for v = 22:24
+            set(Hndl.VOWEL, 'value', v);
+            vox('refreshPopup');
+            d = get(Hndl.figureNumber, 'UserData');
+            own = isequal(d.radius(:), reshape(areadata(v), [], 1));
+            if pass == 1
+                if value == 2
+                    vox('tractcalc');
+                else
+                    evalc('vox(''combicalc'')');
+                end
+                d = get(Hndl.figureNumber, 'UserData');
+                r{v-21} = d.y;
+            else
+                own = own && isequal(d.y, r{v-21});
+            end
+            check(sprintf('%s: input %d, pass %d: own area function and result (%s)', names{v}, value, pass, d.filename), own);
+        end
+    end
+    check('the three results are different', ~isequal(r{1}, r{2}) && ~isequal(r{2}, r{3}) && ~isequal(r{1}, r{3}));
+end
+
 vox('closevox');
 if nfail == 0
-    fprintf('RESULT PASS Swedish /yy/ from MRI and X-ray data: menu, resonances, Tract Calc, Combi, tract editor\n');
+    fprintf('RESULT PASS Swedish /yy/ from MRI and X-ray data: menu, resonances, Tract Calc, Combi, tract editor, own results\n');
 else
     fprintf('RESULT FAIL %d checks failed\n', nfail);
     exit(1);

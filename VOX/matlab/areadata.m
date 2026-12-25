@@ -215,7 +215,7 @@ switch vowel
       area=pi*ones(1,10); spacing = .01;
 
    case 22
-      % yy: Swedish long vowel "y" as in "ny": ESTIMATED in December 2026,
+      % y1: Swedish long vowel "y" as in "ny": ESTIMATED in December 2026,
       % not measured (#82, docs/tract-resonances.md). /ii/ (case 1) with
       % narrower lips, 8 mm longer, fitted to the mean formants of 24 male
       % speakers (Fant, Henningsson, Stalhammar, STL-QPSR 4/1969): F2 2060,
@@ -229,7 +229,7 @@ switch vowel
       spacing = 0.396825e-2;				% distance between sample points [m]
 
    case 23
-      % yy: Swedish "y" as in "ny", MRI of one man (#86): C. Ericsdotter,
+      % y2: Swedish "y" as in "ny", MRI of one man (#86): C. Ericsdotter,
       % Articulatory-Acoustic Relationships in Swedish Vowel Sounds, thesis,
       % Stockholm University 2005, appendix E5, areas perpendicular to the
       % midline ("CE"), geometric mean of the two tokens DM30y and DM41y,
@@ -243,7 +243,7 @@ switch vowel
       spacing = 0.396825e-2;				% distance between sample points [m]
 
    case 24
-      % yy: Swedish "y" as in "hy", X-ray of one man (#86): G. Fant, Swedish
+      % y3: Swedish "y" as in "hy", X-ray of one man (#86): G. Fant, Swedish
       % vowels and a new three-parameter model, TMH-QPSR 42(1), 2001, 43-49,
       % read from the curve in figure 4 (+-0.15 cm^2), resampled from 0.5 cm
       % to the spacing of VOX. Fant notes the unusually large lip opening.
