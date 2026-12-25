@@ -11,7 +11,7 @@ function T = voxbenchmark(voxdir, which, outfile)
 %   best side by side: hidden figures also load the processor.
 %   T = voxbenchmark(voxdir, 'graphics') measures Fold Calc 20 ms with the
 %   mass display; run this one in a MATLAB with visible windows, hidden
-%   windows are drawn much faster.
+%   windows are drawn at another speed.
 %   T = voxbenchmark(voxdir, 'profile') profiles Fold Calc and Combi (50 ms)
 %   and lists the functions with the largest self time.
 %   voxbenchmark(voxdir, which, outfile) also saves T in outfile.
