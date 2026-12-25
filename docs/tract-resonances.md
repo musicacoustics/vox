@@ -13,6 +13,9 @@ is tuned to the resonance of the cavity behind the tongue, and vowels between
 2. Move the slider: it changes what is selected under **Vary**.
 3. **Find maximum** searches the best value for the **Aim** (highest level or
    most energy between two frequencies, or a peak at a target frequency).
+   The range starts around the second resonance and ends below the third
+   one. Only maxima of the curve within the range count, not the flank of a
+   resonance outside; where there is none, the curve has a gap.
 4. **Tract Calc** and Combi use the shape of the editor.
 
 | Curve | Meaning |

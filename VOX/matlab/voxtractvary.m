@@ -9,7 +9,9 @@ function varargout = voxtractvary(action)
 %      - slider and field for the lip opening: the last 1 cm of the tract is
 %        scaled, as the mouth opening of the control files does
 %      - aim of the search over the lip opening, for a range of frequencies:
-%        highest level, most energy, or strongest peak at a target frequency
+%        highest level of a maximum, most energy, or strongest maximum at a
+%        target frequency; the curve has a gap where the range contains no
+%        maximum
 %      - "Find maximum" sets the best lip opening, "Play" shows all of them,
 %        "Original shape" returns to the data of the vowel
 %   The button "Helmholtz" (#84) replaces the mouth cavity and the lips by a
@@ -141,10 +143,13 @@ switch action
     case 'find'
         [x, y] = levelcurve(S, S.xgrid);
         [~, k] = max(y);
+        if isnan(y(k))                     % no maximum in the range for any value
+            return
+        end
         lo = log(x(max(k-1, 1)));
         hi = log(x(min(k+1, numel(x))));
         best = exp(fminbnd(@(v) -aimvalue(S, exp(v)), lo, hi, optimset('TolX', 1e-3)));
-        if aimvalue(S, best) < y(k)    % maximum at the end of the scale
+        if ~(aimvalue(S, best) >= y(k))    % maximum at the end of the scale
             best = x(k);
         end
         setvalue(fig, S, best);
@@ -280,23 +285,36 @@ end
 L = 20*log10(abs(T)) - S.ref;
 switch S.aim
     case 1                                 % highest level
-        y = max(L, [], 1);
+        y = strongest(f, L);
     case 2                                 % energy, relative to the original
         y = 10*log10(sum(10.^(L/10), 1)) - S.refenergy;
     otherwise                              % distance of the peak to the target
-        y = zeros(1, size(L, 2));
-        for m = 1:numel(y)
-            y(m) = -abs(peakfrequency(f, L(:,m)) - S.target);
-        end
+        [~, fp] = strongest(f, L);
+        y = -abs(fp - S.target);
 end
 end
 
-function fp = peakfrequency(f, L)
-% frequency of the maximum, between the points by a parabola
-[~, k] = max(L);
-fp = f(k);
-if k > 1 && k < numel(L)
-    fp = fp + (f(2) - f(1))/2*(L(k-1) - L(k+1))/(L(k-1) - 2*L(k) + L(k+1));
+function [level, fp] = strongest(f, L)
+% level and frequency of the highest maximum of every column of L; NaN if
+% the curve only rises or falls within the range (flank of a resonance
+% outside), so that the search stays at the resonances of the range
+n     = size(L, 2);
+level = nan(1, n);
+fp    = level;
+top   = L(2:end-1,:) > L(1:end-2,:) & L(2:end-1,:) >= L(3:end,:);
+for m = find(any(top, 1))
+    k = find(top(:,m)) + 1;
+    [level(m), i] = max(L(k,m));
+    k = k(i);                              % between the points by a parabola
+    fp(m) = f(k) + (f(2) - f(1))/2*(L(k-1,m) - L(k+1,m))/(L(k-1,m) - 2*L(k,m) + L(k+1,m));
+end
+end
+
+function s = peaktext(level, fp)
+if isnan(level)
+    s = 'no maximum in the range';
+else
+    s = sprintf('%.0f Hz, %+.1f dB', fp, level);
 end
 end
 
@@ -359,7 +377,11 @@ if newvowel
     end
     F = resonances(O, original);
     if numel(F) > 1                        % range around the second resonance
-        S.range  = min(max(50*round(F(2)*[0.8 1.25]/50), 50), 5000);
+        limits = F(2)*[0.8 1.25];
+        if numel(F) > 2                    % not up to the third one
+            limits(2) = min(limits(2), (F(2) + F(3))/2);
+        end
+        S.range  = min(max(50*round(limits/50), 50), 5000);
         S.target = 50*round(F(2)/50);
     end
     S.key{8} = S.range;
@@ -376,26 +398,29 @@ okey = {original, O.spacing, O.opt, S.range};
 if ~isequal(okey, S.originalkey)           % the original changes only with the settings
     S.originalkey = okey;
     Lo = 20*log10(abs(transfer(O, original, fr)));
-    S.ref       = max(Lo);
+    S.ref       = strongest(fr, Lo);
+    if isnan(S.ref)
+        S.ref   = max(Lo);
+    end
     S.refenergy = 10*log10(sum(10.^((Lo - S.ref)/10)));
     S.originalres = resonances(O, original);
     set(S.h.original, 'XData', f, 'YData', 20*log10(abs(transfer(O, original, f))) - S.ref);
 end
 L   = 20*log10(abs(transfer(S, S.radius, f))) - S.ref;
 Lr  = 20*log10(abs(transfer(S, S.radius, fr))) - S.ref;
-[peak, k] = max(Lr);
+[peak, fpeak] = strongest(fr, Lr);
 set(S.h.now, 'XData', f, 'YData', L);
-set(S.h.peak, 'XData', fr(k), 'YData', peak);
+set(S.h.peak, 'XData', fpeak, 'YData', peak);
 set(S.h.rangearea, 'XData', S.range([1 2 2 1]), 'YData', [-45 -45 25 25]);
-set(S.h.title, 'String', sprintf('now: %.0f Hz, %+.1f dB', peakfrequency(fr, Lr), peak));
+set(S.h.title, 'String', ['now: ' peaktext(peak, fpeak)]);
 
 % resonator at the end of the back part
 on = ~isempty(S.H);
 if on
     LH = 20*log10(abs(transferresonator(S, S.H, f))) - S.ref;
-    LR = 20*log10(abs(transferresonator(S, S.H, fr))) - S.ref;
+    [levelH, fH] = strongest(fr, 20*log10(abs(transferresonator(S, S.H, fr))) - S.ref);
     set(S.h.withresonator, 'XData', f, 'YData', LH);
-    set(S.h.title2, 'String', sprintf('with Helmholtz resonator: %.0f Hz, %+.1f dB', peakfrequency(fr, LR), max(LR)));
+    set(S.h.title2, 'String', ['with Helmholtz resonator: ' peaktext(levelH, fH)]);
     set(S.h.volume, 'String', sprintf('%.1f', 1e6*S.H.volume));
     set(S.h.length, 'String', sprintf('%.1f', 1e3*S.H.length));
     set(S.h.area, 'String', sprintf('%.2f', 1e4*S.H.area));
@@ -447,6 +472,7 @@ labels = {'Level [dB]', 'Energy [dB]', '- |peak - target| [Hz]'};
 units  = {'Lip opening [cm^2]', 'Area A of the neck [cm^2]', 'Length l of the neck [mm]', 'Volume V [cm^3]'};
 voxsetchanged(get(S.h.axcurve, 'YLabel'), 'String', labels{S.aim});
 voxsetchanged(get(S.h.axcurve, 'XLabel'), 'String', units{S.vary});
+if all(isnan(y)), y = 0; end
 span = max(max(y) - min(y), 1);
 voxsetchanged(S.h.axcurve, 'XLim', S.lim, 'YLim', [min(y) - 0.05*span, max(y) + 0.1*span]);
 set(S.h.slider, 'Min', log(S.lim(1)), 'Max', log(S.lim(2)), ...

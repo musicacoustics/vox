@@ -110,7 +110,7 @@ for vary = 2:4
     P = voxtractvary('state');
     found = get(P.h.curvenow, 'YData');
     check(sprintf('search %d: %.2f, level %.2f dB (before %.2f, best of the curve %.2f)', vary, P.now, found, ...
-        start, max(P.ygrid)), found >= max(P.ygrid) - 0.01 && found >= start - 0.01);
+        start, max(P.ygrid)), found >= max(P.ygrid) - 0.01 && ~(found < start - 0.01));
 end
 check('the shape itself is unchanged', isequal(editorradius(), before));
 
