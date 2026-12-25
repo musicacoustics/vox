@@ -139,6 +139,15 @@ pmr2.junction(1).time(1)=dirac;
 Hndl.voctractwaitbar = voxwaitbar(0,'Calculating impulse response...');
 
 BRK = 0;
+voxwaterfall('start', loop, 1000*loop*dt, inf, true);
+out.shape = voxtractshape(data.radius, data.spacing);   % beside the curves (#87)
+voxwaterfall('shape', out.shape);
+% full length, cut after Break (they grew with every sample, #77)
+t          = zeros(1, loop);
+h_calc_out = zeros(1, loop);
+z_calc_out = zeros(1, loop);
+h_calc_all = zeros(lastj, loop);
+ncalc      = 0;
 
 for z=1:loop
 
@@ -176,22 +185,7 @@ for z=1:loop
    end
 
    if GRONT
-      if voxfigflag('Wave propagation in the vocal tract',1) == 1
-         set(0,'CurrentFigure',Hndl.voctractfig)
-         set(Hndl.voctractfig,'CurrentAxes',Hndl.voctractfigplot)
-         waterfall(t(1:z), 1:lastj, h_calc_all);
-         view(0,85)
-         grid off
-      else        % create figure
-         Hndl.voctractfig = figure('visible','on','NumberTitle','off', ...
-            'Name','Wave propagation in the vocal tract','Units','normalized',...
-            'Position',[.5 .05 .5 .4]);
-         set(Hndl.voctractfig,'MenuBar', 'none');
-         Hndl.voctractfigplot = axes;
-         waterfall(t(1:z), 1:lastj, h_calc_all);
-         view(0,85)
-         grid off
-      end
+      voxwaterfall(z, 1000*t, h_calc_all);   % draws only the new samples (#77)
    end;
 
 
@@ -279,9 +273,17 @@ for z=1:loop
          = damp*ppl2.junction(i).time(1);
    end
 
+   ncalc = z;
 end
 
 BRK = 0;
+t          = t(1:ncalc);
+h_calc_out = h_calc_out(1:ncalc);
+z_calc_out = z_calc_out(1:ncalc);
+h_calc_all = h_calc_all(:, 1:ncalc);
+if GRONT
+   voxwaterfall('end', 1000*t, h_calc_all);
+end
 
 out.t         = t;
 out.segments  = 1:lastj;

@@ -8,113 +8,33 @@ xmin = -3;
 zmax =  4;
 zmin = -2;
 NoColIndx = 1; %last Timestep without Collision
-if (voxfigflag('Deflection of masses',1) == 1)&(size(Hndl.plotmassrec11,2) == MAXM)
+if (voxfigflag('Deflection of masses',1) == 1) && isequal(Hndl.plotmassmaxm, MAXM)
     set(0,'CurrentFigure',Hndl.plotmassfig)
     plotedit(Hndl.plotmassfig,'off');
     plotedit(Hndl.plotmassfig,'hidetoolsmenu');
 
-    % update side view
-    for i= 1:MAXM
-        subplot(Hndl.plotmassax1);
-        set(Hndl.plotmassrec11(i), 'Position', 1000*[(i-1)*a, zv(finx,i)-thv/2, ...
-            a, thv]);
-        set(Hndl.plotmassrec12(i), 'Position', 1000*[(i-1)*a, zm(finx,i)-thm/2, ...
-            a, thm]);
-    end
-
+    % move the masses; axes, texts and unchanged objects are not drawn again
+    % (#77; there was one object per mass, face and edge, and subplot(...)
+    % was called for every mass)
     refresh = 1;
     testfill(xv, zv, dv, thv, xm, zm, dm, thm, a, MAXM, refresh, zmax, zmin,Infold);
-
-    % update top view and change color if external force influences folds
-    vocalisColor = [0.5 0.5 0.5];
-    mucosaColor  = [0.7 0.7 0.7];
-    if sum(sum(fextxv)) > 0
-        vocalisColor = [0.6 0 0];
-    elseif sum(sum(fextxv)) < 0
-        vocalisColor = [0 0.6 0];
+    massview = plotmassview(xv, xm, zv, zm, fextxv, fextxm, dv, dm, thv, thm, a, MAXM, Infold);
+    for viewname = {'side1', 'side2', 'toplines', 'openlines'}
+        voxsetchanged(Hndl.plotmassobj.(viewname{1}), ...
+            'XData', massview.(viewname{1}).X, 'YData', massview.(viewname{1}).Y);
     end
-    if sum(sum(fextxm)) > 0
-        mucosaColor  = [0.8 0 0];
-    elseif sum(sum(fextxm))  < 0
-        mucosaColor  = [0 0.8 0];
+    for viewname = {'top1', 'top2'}   % the colour shows an external force
+        voxsetchanged(Hndl.plotmassobj.(viewname{1}), 'XData', massview.(viewname{1}).X, ...
+            'YData', massview.(viewname{1}).Y, 'FaceColor', massview.(viewname{1}).C);
     end
-
-    for i= 1:MAXM
-        subplot(Hndl.plotmassax3);
-        set(Hndl.plotmassrec31a(2,i), 'Position',1000*[ xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), (i-1)*a, dv+(Infold.rvoffset(i)/10000), a], 'FaceColor', vocalisColor);
-        set(Hndl.plotmassrec31b(1,i), 'Position',1000*[-xv(1,i)-dv/2, (i-1)*a, dv+(Infold.lvoffset(i)/10000), a], 'FaceColor', vocalisColor);
-        set(Hndl.plotmassrec32a(2,i), 'Position',1000*[ xm(2,i)-dm/2-(Infold.rmoffset(i)/10000), (i-1)*a, dm+(Infold.rmoffset(i)/10000), a], 'FaceColor', mucosaColor);
-        set(Hndl.plotmassrec32b(1,i), 'Position',1000*[-xm(1,i)-dm/2, (i-1)*a, dm+(Infold.lmoffset(i)/10000), a], 'FaceColor', mucosaColor);
-        %edgeline
-        if xv(2,i)<xm(2,i)
-            set(Hndl.plotmassrec31c(2,i), 'XData', 1000*[ xv(2,i)-dv/2, xv(2,i)-dv/2], 'YData', 1000*[(i-1)*a, i*a],'Visible','on');
-        else
-            set(Hndl.plotmassrec31c(2,i), 'Visible','off');
-        end
-        set(Hndl.plotmassrec32c(2,i), 'XData', 1000*[ xm(2,i)-dm/2, xm(2,i)-dm/2], 'YData', 1000*[(i-1)*a, i*a]);
-        %mo: rechts
-        if xv(2,i)<xm(2,i)
-            set(Hndl.plotmassrec31d(2,i), 'XData', 1000*[ xv(2,i)-dv/2, xv(2,i)+dv/2], 'YData', 1000*[(i-1)*a, i*a],'Visible','on');
-        else
-            set(Hndl.plotmassrec31d(2,i), 'Visible','off');
-        end
-        set(Hndl.plotmassrec32d(2,i), 'XData', 1000*[ xm(2,i)-dm/2, xm(2,i)-dm/2], 'YData', 1000*[(i-1)*a, i*a]);
-        %links
-        if xv(1,i)<xm(1,i)
-            set(Hndl.plotmassrec31e(1,i), 'XData', 1000*[ xv(1,i)-dv/2, xv(1,i)-dv/2], 'YData', 1000*[(i-1)*a, i*a],'Visible','on');
-        else
-            set(Hndl.plotmassrec31e(1,i), 'Visible','off');
-        end
-        set(Hndl.plotmassrec32e(1,i), 'XData', 1000*[ -xm(1,i)+dm/2, -xm(1,i)+dm/2], 'YData', 1000*[(i-1)*a, i*a],'Visible','on');
-
-        %opening
-        if xm(1,i) -dm/2 < xv(1,i) -dv/2
-            if xm(1,i)-dm/2 > 0
-                set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ 0, (i-1)*a, xm(1,i)-dm/2-(Infold.rmoffset(i)/10000), a], 'FaceColor', [1 0 0]);
-            end
-            if xm(1,i)-dm/2 < 0
-               set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ xm(1,i)-dm/2-(Infold.rmoffset(i)/10000), (i-1)*a, abs(xm(1,i)-dm/2-(Infold.rmoffset(i)/10000)), a], 'FaceColor', [0 0 1]);
-            end            
-            VibroGramm(MassTimeStep, i) = xm(1,i)-dm/2-(Infold.rmoffset(i)/10000);
-        else
-            if xv(1,i)-dv/2 > 0
-                set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ 0, (i-1)*a, xv(1,i)-dv/2-(Infold.rvoffset(i)/10000), a], 'FaceColor', [0 1 0]);
-            end
-            if xv(1,i)-dv/2 < 0
-               set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ xv(1,i)-dv/2+(Infold.rvoffset(i)/10000), (i-1)*a, abs(xv(1,i)-dv/2+(Infold.rvoffset(i)/10000)), a], 'FaceColor', [0 1 1]);               
-            end
-            VibroGramm(MassTimeStep, i) = xv(1,i)-dv/2-(Infold.rvoffset(i)/10000);
-        end
-        if xm(2,i) -dm/2 < xv(2,i)-dv/2            
-             if xm(2,i)-dm/2 > 0
-                set(Hndl.plotmassrec32g(2,i), 'Position',1000*[ 0, (i+MAXM-1)*a, xm(2,i)-dm/2-(Infold.rmoffset(i)/10000), a], 'FaceColor', [1 0 0]);                
-             end
-             if xm(2,i)-dm/2 < 0
-               set(Hndl.plotmassrec32g(2,i), 'Position',1000*[ xm(2,i)-dm/2-(Infold.rmoffset(i)/10000), (i+MAXM-1)*a, abs(xm(2,i)-dm/2-(Infold.rmoffset(i)/10000)), a], 'FaceColor', [0 0 1]);               
-             end
-             VibroGramm(MassTimeStep, 2*MAXM-i+1) = xm(2,i)-dm/2-(Infold.rmoffset(i)/10000);
-        else
-             if xv(2,i)-dv/2 > 0
-                set(Hndl.plotmassrec32g(2,i), 'Position',1000*[ 0, (i+MAXM-1)*a, xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), a], 'FaceColor', [0 1 0]);                
-             end
-             if xv(2,i)-dv/2 < 0
-               set(Hndl.plotmassrec32g(2,i), 'Position',1000*[ xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), (i+MAXM-1)*a, abs(xv(2,i)-dv/2-(Infold.rvoffset(i)/10000)), a], 'FaceColor', [0 1 1]);               
-             end
-             VibroGramm(MassTimeStep, 2*MAXM-i+1) = xv(2,i)-dv/2-(Infold.rvoffset(i)/10000);
-        end
-        
-        if VibroGramm(MassTimeStep, i) + VibroGramm(MassTimeStep, 2*MAXM-i+1) < 0
-            DeltaVib=VibroGramm(MassTimeStep, i) + VibroGramm(MassTimeStep, 2*MAXM-i+1);
-            VibroGramm(MassTimeStep, i) = VibroGramm(MassTimeStep, i)- DeltaVib/2;
-            VibroGramm(MassTimeStep, 2*MAXM-i+1) = VibroGramm(MassTimeStep, 2*MAXM-i+1) - DeltaVib/2;
-        end
-    end
+    voxsetchanged(Hndl.plotmassobj.open, 'XData', massview.open.X, ...
+        'YData', massview.open.Y, 'FaceVertexCData', massview.open.C);
 
     % update frequency txt
     if Infold.extForceF0inSamples(size(Infold.extForceF0inSamples, 2)) > 0
         ef_f0_Hz = Fs/Infold.extForceF0inSamples(size(Infold.extForceF0inSamples, 2));
         my_f0 = ['f0: ' sprintf('%5.1f', ef_f0_Hz) ' Hz'];
-        set(Hndl.ef_f0_txt, 'String', my_f0);
+        voxsetchanged(Hndl.ef_f0_txt, 'String', my_f0);
     end
 
     % makin movie
@@ -141,10 +61,7 @@ if (voxfigflag('Deflection of masses',1) == 1)&(size(Hndl.plotmassrec11,2) == MA
 else	% create figure
     try
         set(0,'CurrentFigure',Hndl.plotmassfig)
-        if size(Hndl.plotmassrec11,2) ~= MAXM
-            clear Hndl.plotmassfig
-            Hndl.plotmassrec11 = [];
-            Hndl.plotmassrec12 = [];
+        if ~isequal(Hndl.plotmassmaxm, MAXM)
             clf
         end
     catch
@@ -172,6 +89,9 @@ else	% create figure
         set(Hndl.plotmassfig, 'Position', newPMPosSize);
     end;
 
+    Hndl.plotmassmaxm = MAXM;
+    massview = plotmassview(xv, xm, zv, zm, fextxv, fextxm, dv, dm, thv, thm, a, MAXM, Infold);
+
     Hndl.plotmassax1 = subplot(4,1,2);
 
     % side view
@@ -181,12 +101,8 @@ else	% create figure
         'Parent', Hndl.plotmassax1);
     rectangle('Position',[MAXM*a*1000, zmin, ...
         1/2*a*1000, zmax-zmin], 'FaceColor', [0.4 0.4 0.4]);
-    for i= 1:MAXM
-        Hndl.plotmassrec11(i) = rectangle('Position',1000*[(i-1)*a, zv(1,i)-thv/2, ...
-            a, thv], 'FaceColor', [0.5 0.5 0.5]);
-        Hndl.plotmassrec12(i) = rectangle('Position',1000*[(i-1)*a, zm(1,i)-thm/2, ...
-            a, thm], 'FaceColor' , [0.7 0.7 0.7]);
-    end
+    Hndl.plotmassobj.side1 = patch('XData', massview.side1.X, 'YData', massview.side1.Y, 'FaceColor', [0.5 0.5 0.5]);
+    Hndl.plotmassobj.side2 = patch('XData', massview.side2.X, 'YData', massview.side2.Y, 'FaceColor', [0.7 0.7 0.7]);
     axis([-1/2*a*1000 (MAXM+1/2)*a*1000 zmin zmax]);
     line([0 MAXM*a*1000], [0 0], ...
         'Color','k', 'LineStyle',':')
@@ -204,15 +120,10 @@ else	% create figure
 %    set(gca,'DrawMode','fast')
     rectangle('Position',[ xmin,   -a/2*1000, 2*(-xmin), a/2*1000], 'FaceColor', [0.4 0.4 0.4]);
     rectangle('Position',[ xmin, MAXM*a*1000, 2*(-xmin), a/2*1000], 'FaceColor',[0.4 0.4 0.4]);
-    for i= 1:MAXM
-        Hndl.plotmassrec31a(2,i) = rectangle('Position',1000*[ xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), (i-1)*a, dv+(Infold.rvoffset(i)/10000), a], 'FaceColor', [0.5 0.5 0.5]);
-        Hndl.plotmassrec31b(1,i) = rectangle('Position',1000*[-xv(1,i)-dv/2, (i-1)*a, dv+(Infold.lvoffset(i)/10000), a], 'FaceColor', [0.5 0.5 0.5]);
-        Hndl.plotmassrec32a(2,i) = rectangle('Position',1000*[ xm(2,i)-dm/2, (i-1)*a, dm, a], 'FaceColor' , [0.7 0.7 0.7]);
-        Hndl.plotmassrec32b(1,i) = rectangle('Position',1000*[-xm(1,i)-dm/2, (i-1)*a, dm, a], 'FaceColor' , [0.7 0.7 0.7]);
-        % plot edgeline
-        Hndl.plotmassrec31c(2,i) = line(1000*[ xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), xv(2,i)-dv/2-(Infold.rvoffset(i)/10000)], 1000*[(i-1)*a, i*a], 'Color', 'black');
-        Hndl.plotmassrec32c(2,i) = line(1000*[ xm(2,i)-dm/2-(Infold.rmoffset(i)/10000), xm(2,i)-dm/2-(Infold.rmoffset(i)/10000)], 1000*[(i-1)*a, i*a], 'Color', 'black');
-    end
+    Hndl.plotmassobj.top1 = patch('XData', massview.top1.X, 'YData', massview.top1.Y, 'FaceColor', massview.top1.C);
+    Hndl.plotmassobj.top2 = patch('XData', massview.top2.X, 'YData', massview.top2.Y, 'FaceColor', massview.top2.C);
+    % plot edgeline
+    Hndl.plotmassobj.toplines = line(massview.toplines.X, massview.toplines.Y, 'Color', 'black');
     axis([-3 3 -1/2*a*1000 (MAXM+1/2)*a*1000]);
     line([0 0], [0 MAXM*a*1000], ...
         'Color','k', 'LineStyle',':')
@@ -224,25 +135,12 @@ else	% create figure
 %    set(gca,'DrawMode','fast')
     rectangle('Position',[ xmin,   -a/2*1000, 2*(-xmin), a/2*1000], 'FaceColor', [0.4 0.4 0.4]);
     rectangle('Position',[ xmin, MAXM*a*1000, 2*(-xmin), a/2*1000], 'FaceColor',[0.4 0.4 0.4]);
-    for i= 1:MAXM
-        % plot edgeline right
-        Hndl.plotmassrec31d(2,i) = line(1000*[ xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), xv(2,i)-dv/2-(Infold.rvoffset(i)/10000)], 1000*[(i-1)*a, i*a], 'Color', 'black');
-        Hndl.plotmassrec32d(2,i) = line(1000*[ xm(2,i)-dm/2-(Infold.rmoffset(i)/10000), xm(2,i)-dm/2-(Infold.rmoffset(i)/10000)], 1000*[(i-1)*a, i*a], 'Color', 'black');
-        %left
-        Hndl.plotmassrec31e(1,i) = line(1000*[ xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), xv(2,i)-dv/2-(Infold.rvoffset(i)/10000)], 1000*[(MAXM+i-1)*a, MAXM+i*a], 'Color', 'black');
-        Hndl.plotmassrec32e(1,i) = line(1000*[ xm(2,i)-dm/2-(Infold.rmoffset(i)/10000), xm(2,i)-dm/2-(Infold.rmoffset(i)/10000)], 1000*[(MAXM+i-1)*a, MAXM+i*a], 'Color', 'black');
-        %opening
-        if xm(1,i) + xm(2,i)-dm > 0
-            Hndl.plotmassrec32f(2,i) = rectangle('Position',1000*[0, (i-1)*a, xm(1,i), a], 'FaceColor' , [1 0 0]);
-            Hndl.plotmassrec32g(2,i) = rectangle('Position',1000*[0, (i-1)*a, xm(2,i), a], 'FaceColor' , [1 0 0]);
-        end
-        if xm(1,i) + xm(2,i)-dm < 0
-            Hndl.plotmassrec32f(2,i) = rectangle('Position',1000*[0, (i-1)*a, xm(1,i), a], 'FaceColor' , [0 1 1]);
-            Hndl.plotmassrec32g(2,i) = rectangle('Position',1000*[0, (i-1)*a, xm(2,i), a], 'FaceColor' , [0 1 1]);
-        end
-        
-    end
-   
+    % plot edgelines, right and left
+    Hndl.plotmassobj.openlines = line(massview.openlines.X, massview.openlines.Y, 'Color', 'black');
+    %opening (data of the phonovibrogram: voxvibrorow, called by siggi)
+    Hndl.plotmassobj.open = patch('XData', massview.open.X, 'YData', massview.open.Y, ...
+        'FaceColor', 'flat', 'FaceVertexCData', massview.open.C);
+
     axis([-1 1 -1/2*a*1000 (2*MAXM+1)*a*1000]);
     line([0 0], [0 MAXM*a*1000], ...
         'Color','k', 'LineStyle',':')

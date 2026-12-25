@@ -11,8 +11,8 @@ function [y_out, z_out, PARCTIM] ...
 % the growing parts of the cone reflections cancel within the round trip of
 % every cone, what remains are finite kernels and a stable recursion. The
 % former conical formulation (preparation, propagator, inputconv,
-% middleconv, outputconv) grew without limit; #45 had replaced the cones by
-% a staircase of cylinders.
+% middleconv, outputconv; removed in #19, see docs/HISTORY.md) grew without
+% limit; #45 had replaced the cones by a staircase of cylinders.
 % Input, glottis end, radiation and output as in the stairs model
 % (voctract, tractsig):
 %
@@ -31,7 +31,7 @@ function [y_out, z_out, PARCTIM] ...
 % The internal sampling rate is an integer multiple of Fs, at least
 % 88200 Hz and high enough for the shortest tube and the steepest cone.
 
-global Fs c rho BRK Hndl
+global Fs c rho BRK Hndl GRONT
 
 if isempty(Fs)
    Fs=44100;			% sample rate [Hz]
@@ -59,7 +59,7 @@ if nargin < 3
    xi 		 = 0.135;	% damping constant
 end;
 if nargin < 2
-   tmax = 20;
+   tmax = 50;
 end;
 
 if ii < 2	% initialization of tubes etc.
@@ -91,15 +91,24 @@ if ii == 0	% stand alone calculation: impulse response
    y_out = zeros(1,ntmax);
    z_out = zeros(1,ntmax);
    y_out_all = zeros(nt+1,ntmax);
-   nupdate = max(1, round(ntmax/100));	% waitbar and graphics every 1 percent
+   nupdate = max(1, round(ntmax/100));	% pressure over the tract every 1 percent
+   voxwaterfall('start', ntmax, t(end), inf, true);
+   PARCTIM.out.shape = voxtractshape(tubes);	% beside the curves (#87)
+   voxwaterfall('shape', PARCTIM.out.shape);
    for n = 1:ntmax
       if BRK, break, end  % makes it possible to end calculation
       [PARCTIM, y_out(n), z_out(n), y_out_all(:,n), fw, bw] ...
          = conestep(PARCTIM, double(n == 1));	% impulse as in voctract
-      if rem(n, nupdate) == 0 || n == ntmax
-         Hndl.waitfigure=voxwaitbar(n/ntmax);
-         plottract(t(1:n), y_out_all(:,1:n), fw, bw);
+      if isequal(GRONT, 1) || isequal(GRONT, 3)	% waterfall
+         voxwaterfall(n, t, y_out_all);
       end
+      Hndl.waitfigure=voxwaitbar(n/ntmax);
+      if rem(n, nupdate) == 0 || n == ntmax
+         plottract(fw, bw);
+      end
+   end
+   if isequal(GRONT, 1) || isequal(GRONT, 3)
+      voxwaterfall('end', t(1:n), y_out_all(:,1:n));
    end
    PARCTIM.out.t = t(1:n);
    PARCTIM.out.segments = 1:nt+1;
@@ -138,28 +147,10 @@ if M > 64
 end
 
 
-function plottract(t, y_out_all, fw, bw)
+function plottract(fw, bw)
 % graphics of the stand alone calculation (see GRONT in vox.m)
 global GRONT Hndl
-ndis = size(y_out_all,1);
-if ((GRONT == 1) | (GRONT == 3))	% waterfall if graphics on and standalone calc.
-   if voxfigflag('Wave propagation in the vocal tract',1) == 1
-      set(0,'CurrentFigure',Hndl.voctractfig)
-      set(Hndl.voctractfig,'CurrentAxes',Hndl.voctractfigplot)
-      waterfall(t, 1:ndis, y_out_all);
-      view(0,85)
-      grid off
-   else	% create figure
-      Hndl.voctractfig = figure('visible','on','NumberTitle','off', ...
-         'Name','Wave propagation in the vocal tract','Units','normalized',...
-         'Position',[.5 .05 .5 .4]);
-      set(Hndl.voctractfig,'MenuBar', 'none');
-      Hndl.voctractfigplot = axes;
-      waterfall(t, 1:ndis, y_out_all);
-      view(0,85)
-      grid off
-   end
-end;
+ndis = numel(fw);
 if (GRONT == 2) | (GRONT == 3)	% graphics on
    dudu1 = fw;	% wave runs downstream
    dudu2 = bw;	% wave runs upstream
@@ -181,4 +172,5 @@ if (GRONT == 2) | (GRONT == 3)	% graphics on
          1:ndis, p_out_mouth,		'k-')
       voxcolor(Hndl.tractsigfigplot);
    end
+   voxwaitbar('show');   % with the next update of the progress bar (#77)
 end;

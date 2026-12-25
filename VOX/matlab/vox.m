@@ -26,17 +26,14 @@ global Fs rho c TMAX XI Xi0 CALC t      % general calc. constants
 global Infold PARFOLD glotareadefault MAXM MAXMdefault MODAL HEAD FALSETT MODFOLD GRONF SURFS MOV VIBRO filename % fold calc.
 global PARTRACT rvocdefault rtrachdefault MODTRACT TRACTDISP PARNOISE DAMPDB % tract calc.
 global GRONT MAXSEGMENTS   MAXDEVLIMIT radimproutine       % tract calc.
-global BATCH IMPORT TRACH FOLD TRACT NOISE QUIT BRK PARA PROFILE noisemovflag  % combi calc.
+global BATCH IMPORT TRACH FOLD TRACT NOISE QUIT BRK PARA noisemovflag  % combi calc.
 global S SD_NAMES SD_DISP SD_PLOTCMD BG fgstyle bgstyle % GUI
-global FMAX GRON inx Hndl LASTPATH WORKDIR COF% GUI
+global FMAX GRON inx Hndl LASTPATH WORKDIR % GUI
 global figdata%mo:Data crucial for (re)creating figures
 
 if nargin < 1
     action = 'initialize';
 end;
-
-% show whats done for basti:
-action;
 
 
 switch action
@@ -84,7 +81,6 @@ switch action
         PARA     = 0;    % parameter flag
         FEswitch = 0;
         IMPORT  = 0;    % imported vocaltract areadata flag
-        PROFILE = 0;    % flag for parametermode
         glotareadefault = 3e-6; % 14 mm x .2 mm [m^2]; if NOT FOLD , this value is taken, otherwise minarea
         rvocdefault     = 4;  % VT entrance radius [mm]
         rtrachdefault   = 3;  % Trachea entrance radius [mm]
@@ -97,11 +93,14 @@ switch action
             '/uu/ (hood)','/aa/ (ton)' ,'/_i/ (hid)','/ao/ (paw)',...
             '/o1/ (oF6)' ,'/o2/ (oG6)','/o3/ (oA6)','/o4/ (oC7)',...
             '/i_/ (BJK)' ,'/e_/ (BJK)','/ä_/ (BJK)','/a_/ (BJK)',...
-            '/o_/ (BJK)','/u_/ (BJK)','/cy/ (10mm)');
+            '/o_/ (BJK)','/u_/ (BJK)','/cy/ (10mm)','/y1/ (ny, est.)',...
+            '/y2/ (ny, MRI)','/y3/ (ny, X-ray)');   % Swedish /yy/: estimated (#82), measured (#86)
+        % the two characters after the / name the result files: use every
+        % name only once, otherwise the vowels load each other's results
         vowel       = 3;      % default start vowel 3:/_a/, 8:/aa/
         filevalue   = 1;
         filename    = [];
-        MAXSEGMENTS = 2;% default number of tube segments
+        MAXSEGMENTS = voxmaxsegments;% default number of tube segments, 10 (was 2, #97)
         MAXDEVLIMIT = 0;% default number of tube segments
         iniinput    = 1;   % default input file 1: fold, 2: tract, 3: conv., 4: combi
         SD_NAMES    = [
@@ -119,15 +118,13 @@ switch action
         % check working directory
         WORKDIR = fileparts(mfilename('fullpath')); % folder of vox.m (replaces voxpath.mat, works on every computer)
         cd(WORKDIR);
-        if ~isfolder(fullfile(WORKDIR, 'out'))
-            [state, msg] = mkdir(fullfile(WORKDIR, 'out')); % create subdirectory "out"
-            if ~state
-                error('Could not create subdirectory ''out'': %s', msg);
-            end
-        end
+        % all files VOX writes go into the subdirectory "out" (voxoutdir
+        % creates it); files that earlier versions wrote next to vox.m are
+        % moved there (#29)
+        voxmoveoutput(WORKDIR);
         % stay in WORKDIR: VOX is not on the MATLAB path and finds its
         % functions only from here
-        LASTPATH = fullfile(WORKDIR, 'out');
+        LASTPATH = voxoutdir;
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % for external forces
@@ -135,61 +132,28 @@ switch action
 
         Infold.extForceF0inSamples = 0;
 
-        % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == =
-        % für Parameterbetrieb
-        % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == =
-        if nargin >= 2 && strncmp(var, 'para', 4)   % was: try ... var(1:4) ... without catch
-            try
-                paramfig = findobj('Name','Parametermode');
-                handles  = guihandles(paramfig);
-                filename = get(handles.ed_filename,'String');
-                parapath = get(handles.ed_filepath,'String');
-
-                if ischar(filename) && contains(filename,'FE')
-                    parapath = pwd;
-                    load(fullfile(parapath,'samplepara.mat'));
-                else
-                    load(fullfile(parapath,filename));   % parapath may lack a trailing separator
-                end;
-                i = get(paramfig,'Userdata');
-                [data,Infold,PARA,BATCH,FOLD,TRACH,TRACT,NOISE,vowel,iniinput,TVAKT,PTG,TMAX,Fs,MAXSEGMENTS,...
-                    MAXDEVLIMIT,XI,Xi0,MAXM,GRON] ...
-                    = eval([var '(PARA,BATCH,FOLD,TRACH,TRACT,NOISE,vowel,iniinput,TVAKT,PTG,TMAX,Fs,' ...
-                    'MAXSEGMENTS,MAXDEVLIMIT,XI,Xi0,MAXM,GRON,datas(i),i);']);
-            catch err
-                warning('Parameter mode: could not use the parameter file: %s', err.message);
-            end
-        end
+        % (the parameter mode called vox('initialize','parameterfile_var')
+        % for every profile, which reset all settings first and then applied
+        % the profile with eval; since #74 parametermode applies a profile
+        % with voxapplyprofile and calls vox('combicalc') itself)
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % Initialize DATA
-        if PARA
-            PARA = 1;
-        else
-            voxclosefunc;   % windows of an earlier VOX session would use the new handles and fail
-            Hndl = voxgui(Fs,TMAX,PTG,TVAKT,MODAL,HEAD,FALSETT,MODFOLD,MODTRACT,TRACH,FOLD, ...
-                TRACT,NOISE,GRONF,SURFS,GRONT,popupStr,BG,FMAX,BATCH,initractcalcmode,TRACTDISP,vowel,filevalue,iniinput, ...
-                SD_NAMES,SD_DISP,SD_PLOTCMD,GRON,FEswitch,MOV,VIBRO);
-        end;
+        voxclosefunc;   % windows of an earlier VOX session would use the new handles and fail
+        Hndl = voxgui(Fs,TMAX,PTG,TVAKT,MODAL,HEAD,FALSETT,MODFOLD,MODTRACT,TRACH,FOLD, ...
+            TRACT,NOISE,GRONF,SURFS,GRONT,popupStr,BG,FMAX,BATCH,initractcalcmode,TRACTDISP,vowel,filevalue,iniinput, ...
+            SD_NAMES,SD_DISP,SD_PLOTCMD,GRON,FEswitch,MOV,VIBRO);
 
-        if PARA
-            set(Hndl.figureNumber,'Userdata',data);
-        end
-        if ~PARA
-            iniinfold;   % Initialization of vocal fold paramter struct Infold.xxx
-            %  data = [];
-            %  [data.radius, data.spacing] = areadata(vowel);
-            datainit(MAXSEGMENTS,MAXDEVLIMIT, ...
-                XI,Xi0,radimproutine);   % initialize data struct
-        end
+        iniinfold;   % Initialization of vocal fold paramter struct Infold.xxx
+        %  data = [];
+        %  [data.radius, data.spacing] = areadata(vowel);
+        datainit(MAXSEGMENTS,MAXDEVLIMIT, ...
+            XI,Xi0,radimproutine);   % initialize data struct
         vox('refreshPopup')   % update vowel list and display data
         set(Hndl.figureNumber,'pointer','arrow');
 
         % END of INITIALIZE section
-        if PARA
-            vox('combicalc');
-        end
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % LEFT FUNCTION CALLS
@@ -373,7 +337,7 @@ switch action
         % FOLDLOAD callback.
     case 'foldload'
         %[filename, pathname] = uigetfile('out_vf*.mat', 'choose input fold file');
-        [filename, pathname] = uigetfile('*.mat', 'choose input fold file');%mo
+        [filename, pathname] = uigetfile(voxoutdir('*.mat'), 'choose input fold file');%mo (starts in out/, #29)
         if filename ~=  0
             value = 1;
             Infold.register = 0;      % 1: Modal, 2: Head, 3: Falsett
@@ -416,13 +380,13 @@ switch action
             end
             MAXM = Infold.maxm;%mo
             SD_NAMES(value,:) = ['out_vf_n00000  '];
-            save('out_vf_n00000','data');
+            save(voxoutdir('out_vf_n00000'),'data');   % all output into out/ (#29)
             set(Hndl.FoldCalc, 'enable', 'off');
             set(Hndl.INPUT, 'value', 1);
             vox('input');
             filename = ['out_vf_n' num2str(Infold.register) ...
                 num2str(TRACH) num2str(FOLD) num2str(TRACT) num2str(NOISE)];
-            save(filename, 'data');
+            save(voxoutdir(filename), 'data');
             SD_NAMES(1,:) = [filename '  '];
             if get(Hndl.INPUT, 'value') ~=  3 % if not conv. view
                 set(Hndl.INPUT, 'value', 1); % switch to fold view
@@ -440,7 +404,7 @@ switch action
         set(Hndl.modal,   'value', 0);
         set(Hndl.head,    'value', 0);
         set(Hndl.falsett, 'value', 0);
-        initfilename = ['out_vf*.mat'];
+        initfilename = voxoutdir('out_vf*.mat');   % the dialog starts in out/ (#29)
         [filename, pathname] = uiputfile(initfilename, 'choose output fold file');
         if filename ~=  0
             data = get(Hndl.figureNumber,'UserData');
@@ -449,7 +413,7 @@ switch action
             data.figdata  = figdata;
             save([pathname filename], 'data')
             SD_NAMES(value,:) = ['out_vf_n00000  '];
-            save('out_vf_n00000','data');
+            save(voxoutdir('out_vf_n00000'),'data');
             set(Hndl.FoldCalc, 'enable', 'off');
             %    vox('input');
         end;
@@ -486,7 +450,7 @@ switch action
         % init movie for fold mode, combimovie shouldnt be inited here...
         if GRONF & MOV
             %dialog + set filename and pathname
-            [fileName, pathName] = uiputfile('*.avi','Save .avi file');
+            [fileName, pathName] = uiputfile(voxoutdir('*.avi'),'Save .avi file');   % starts in out/ (#29)
             %avifiles   = dir('out/foldmov_*.avi');
             Hndl.movisgood  = -1;
             Hndl.foldmovfig = '';
@@ -514,9 +478,25 @@ switch action
             end
         end
 
+        % batch modulation and control file: subglottal pressure and vocal
+        % fold tension over time, applied by siggi in every step (#74);
+        % [] without them (Fold Calc as before)
+        foldcontrol = voxfoldcontrol('init', floor(Infold.calctime*Fs));
+        if ~isempty(foldcontrol)
+            PARFOLD = struct('timecontrol', foldcontrol);
+            foldcleanup = onCleanup(@() voxfoldcontrol('restore', foldcontrol));   % also after an error
+        end
+
         % (no access to the parameters from outside the function)
         QUIT = 0;
         [out_vf_voc, out_vf_trach, minarea, PARFOLD, figdata] = foldsig(PARFOLD);
+        if ~isempty(foldcontrol)   % values back; foldsig returns the trace
+            if isstruct(PARFOLD) && isfield(PARFOLD, 'timecontrol')
+                foldcontrol = PARFOLD.timecontrol;
+            end
+            PARFOLD = [];
+            voxfoldcontrol('restore', foldcontrol);
+        end
         if QUIT ==  0
             filename = ['out_vf_n' num2str(Infold.register) ...
                 num2str(TRACH) num2str(FOLD) num2str(TRACT) num2str(NOISE)];
@@ -526,11 +506,25 @@ switch action
             data.Infold   = Infold;
             data.figdata  = figdata;%mo
             data.filename = filename;
-            save(filename, 'data');
+            if ~isempty(foldcontrol)   % pressure and tension per step
+                data.control = struct('file', foldcontrol.file, 'batch', foldcontrol.batch, ...
+                    'names', {{'ptg', 'tvakt'}}, 'values', foldcontrol.trace(1:numel(out_vf_voc), :));
+            end
+            % the batch settings, as a combi result has them: displaying
+            % the result sets the batch window to them (vox('input')); a
+            % fold result without them set the window back to the defaults
+            ud = get(Hndl.figureNumber, 'UserData');
+            if isfield(ud, 'batch')
+                data.batch = ud.batch;
+            end
+            save(voxoutdir(filename), 'data');   % into out/ (#29)
             SD_NAMES(1,:) = [filename '  '];
             if get(Hndl.INPUT, 'value') ~=  3 % if not conv. view
                 set(Hndl.INPUT, 'value', 1); % switch to fold view
             end;
+            % vox('break') sets CALC to 0; vox('input') would then clear the signal
+            % window (GRON) as for a loaded result (#77)
+            CALC = 1;
             vox('input');%mo
         end;
         figdata.OldData = 1;
@@ -560,11 +554,20 @@ switch action
     case 'refreshPopup'
         SD_NAMES(2,9:end) = ' ';
         vowel = get(Hndl.VOWEL,'value');
+        if ischar(filename) && startsWith(filename, {'out_c', 'outmc'})
+            filename = '';   % vox('input') would keep the vowel of the loaded combi file
+        end
         data  = get(Hndl.figureNumber, 'UserData');
         vowelstring = get(Hndl.VOWEL, 'string');
         vowelname   = vowelstring(vowel, 2:3);
         [data.radius, data.spacing] = areadata(vowel);
         set(Hndl.figureNumber, 'UserData',data);
+        if get(Hndl.ModTract,'value') ==  1 && ~(isfield(Hndl, 'ModTractFig') && any(ishghandle(Hndl.ModTractFig)))
+            % the user has closed the editor window: the new vowel is not
+            % modified, its results have their normal names (#88)
+            MODTRACT = 0;
+            set(Hndl.ModTract, 'value', 0);
+        end
         if get(Hndl.ModTract,'value') ==  1
             data = get(Hndl.figureNumber, 'UserData');
             ModTractstr = vowelstring;
@@ -630,6 +633,9 @@ switch action
                     'MenuBar', 'none', ...
                     'Position',[0 0 0.4 0.4]);
                 %        'MenuBar', 'none', 'Position',[Scrwidth-420530 634 420 360]);
+                if get(Hndl.TractCalcMode,'value') ==  2
+                    vox('tubedefaults');
+                end
                 areas3;   % initialize figure
 
                 % set pos of window
@@ -748,7 +754,28 @@ switch action
         if (value ~=  2)&(value ~=  3)&(value ~=  4) % input = tract, convoluted or combi?
             set(Hndl.INPUT, 'value', 2);                  % set to tract
         end;
+        if get(Hndl.TractCalcMode,'value') ==  2   % tubes
+            vox('tubedefaults');
+        elseif get(Hndl.TractCalcMode,'value') ==  1 && get(Hndl.INPUT,'value') ==  2
+            TMAX = voxduration(2);
+            vox('refreshDuration','strsli');
+        end
         vox('input');
+
+
+        % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
+        % Proposal for the next calculation with tubes: number of segments
+        % and, for Tract Calc, duration (#97). Used when Tubes is chosen and
+        % when the tract editor is opened; values typed afterwards apply.
+    case 'tubedefaults'
+        MAXSEGMENTS = voxmaxsegments;
+        data = get(Hndl.figureNumber, 'UserData');
+        data.properties.maxsegments = MAXSEGMENTS;
+        set(Hndl.figureNumber, 'UserData', data);
+        if get(Hndl.INPUT,'value') ==  2
+            TMAX = voxduration(2, true);
+            vox('refreshDuration','strsli');
+        end
 
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
@@ -809,17 +836,18 @@ switch action
         %cd('d:\projects\vox\out\');
         % do not change the working folder (VOX finds its functions only in
         % WORKDIR); start the dialog in out/ instead
-        [filename, pathname] = uigetfile(fullfile(WORKDIR, 'out', ['out' modechar '*.mat']), 'choose input tract file');
+        [filename, pathname] = uigetfile(voxoutdir(['out' modechar '*.mat']), 'choose input tract file');
         if ischar(filename)
             filename = filename(1:(length(filename)-4));
             src = fullfile(pathname, [filename '.mat']);
-            % vox('input') loads SD_NAMES(value,:) from the working folder:
+            % vox('input') loads SD_NAMES(value,:) from out/ (#29):
             % copy the file there as it is (also the old format with Fs, y),
             % but do not silently replace a different file of that name,
-            % e.g. the own result out_st_a when out/out_st_a.mat is chosen
-            dst = [deblank(filename(1:min(end, 15))) '.mat'];
+            % e.g. the own result out_st_a when examples/out_st_a.mat is chosen
+            dst = voxoutdir([deblank(filename(1:min(end, 15))) '.mat']);
             if isfile(dst) && ~isequaln(load(src), load(dst))
-                answer = questdlg(['The VOX folder already contains a different "' dst ...
+                [~, dstname, dstext] = fileparts(dst);
+                answer = questdlg(['The folder out/ already contains a different "' dstname dstext ...
                     '". Replace it with the selected file?'], 'Load tract file', ...
                     'Replace', 'Cancel', 'Cancel');
                 if strcmp(answer, 'Replace')
@@ -852,7 +880,7 @@ switch action
             data.filename = filename;
             data.pathname = pathname;
             % loading a file does not change the Duration field (was TMAX = data.Tmax)
-            save(['out_' modechar 'fi'],'data');
+            save(voxoutdir(['out_' modechar 'fi']),'data');   % into out/ (#29)
             set(Hndl.TractCalc, 'enable', 'off');
             set(Hndl.INPUT, 'value', 2);
             vox('input');
@@ -872,7 +900,7 @@ switch action
         else
             initfile = ['out_tt' stamp '.mat'];
         end;
-        [filename, pathname] = uiputfile(initfile, 'choose output tract file');
+        [filename, pathname] = uiputfile(voxoutdir(initfile), 'choose output tract file');   % starts in out/ (#29)
         if filename ~=  0
             data = get(Hndl.figureNumber,'UserData');
             data.filename = filename;
@@ -907,6 +935,7 @@ switch action
             data.out.t = PARCTIM.out.t;
             data.out.segments = PARCTIM.out.segments;
             data.out.h = PARCTIM.out.y;
+            data.out.shape = PARCTIM.out.shape;   % for the waterfall plot (#87)
             data.Fs = PARCTIM.out.Fs;   % internal rate of ctim2 (multiple of Fs), as voctract
             data.Tmax = max(data.out.t);
         end;
@@ -926,7 +955,7 @@ switch action
                 end;
             end;
             data.filename = filename;
-            save(filename, 'data');
+            save(voxoutdir(filename), 'data');   % into out/ (#29)
             SD_NAMES(2,:) = [filename blanks(7)];
             if get(Hndl.INPUT, 'value') ==  3
                 set(Hndl.INPUT, 'value', 3);
@@ -944,26 +973,19 @@ switch action
         % TRACTGRON callback.
     case 'gront'   % 0: no graphics, 1: waterfall, 2: pressure vs tractlength
         GRONT = get(Hndl.gront,'value')-1;
-        data  = get(Hndl.figureNumber, 'UserData');
-        if GRONT ==  1
-            % show the waterfall of the last tract result; without one (none yet, or
-            % a calculation is running) it is drawn during the next tract calculation
-            if isfield(data, 'out') && all(isfield(data.out, {'t', 'segments', 'h'}))
-                try
-                    Hndl.tractGrontFig = figure('Name', 'Waterfall',...
-                        'Units', 'Normalized',...
-                        'Position', [0.51 0.5 0.48 0.48]);
-                    waterfall(data.out.t, data.out.segments, data.out.h);
-                catch err
-                    warning('Waterfall plot not possible: %s', err.message);
-                end
-            else
-                disp('Waterfall: no tract result yet; it is drawn during the tract calculation.');
+        if (GRONT ==  1 || GRONT ==  3) && ~CALC
+            % show the area function and the last tract result in the window
+            % that the next tract calculation uses as well (there were two
+            % windows, #77); also without a result (#87)
+            try
+                voxwaterfall('show', true);
+            catch err
+                warning('Waterfall plot not possible: %s', err.message);
             end
         elseif GRONT ==  2 % nothing?
         elseif GRONT ==  0 % close graphics window
-            if isfield(Hndl, 'tractGrontFig') && ishghandle(Hndl.tractGrontFig)
-                close(Hndl.tractGrontFig);
+            if isfield(Hndl, 'voctractfig') && ishghandle(Hndl.voctractfig)
+                close(Hndl.voctractfig);
             end
         end
 
@@ -979,7 +1001,7 @@ switch action
         if get(Hndl.toback, 'value') ==  1;
             BG = 1;
             bg = get(Hndl.figureNumber,'UserData');
-            save('background', 'bg');
+            save(voxoutdir('background'), 'bg');   % plot_tuf/plot_puf load it from out/ (#29)
         else
             BG = 0;
             if ~CALC
@@ -997,7 +1019,7 @@ switch action
         % Load buttons), which load the matching result but keep the
         % Duration field.
     case 'inputselect'
-        ms = voxduration(get(Hndl.INPUT, 'Value'));
+        ms = voxduration(get(Hndl.INPUT, 'Value'), get(Hndl.TractCalcMode, 'Value') == 2);
         if ~isempty(ms) && ~PARA && ~IMPORT
             TMAX = ms;
             vox('refreshDuration','strsli');
@@ -1026,7 +1048,7 @@ switch action
             set(Hndl.TractCalc,  'Enable', 'off')
             set(Hndl.combi,      'Enable', 'off')
             set(Hndl.ctrl,       'Enable', 'off')
-            set(Hndl.FE,         'Enable', 'off')
+            set(Hndl.FE,         'Enable', 'on')    % control file: pressure, tension (#74)
             set(Hndl.combiload,  'Enable', 'off')
             if voxfigflag('Design of VT area function',1)
                 popupStr = char('stairs','tubes');
@@ -1059,18 +1081,16 @@ switch action
                 set(Hndl.TractMod.Mode,'String',popupStr);
             end
         elseif value ==  4   % combi signal
-            if get(Hndl.FE, 'value') ==  1;
-                SD_NAMES(value,5:15) = ['c' 'F' SD_NAMES(2,7:8) num2str(Infold.register) ...
-                    num2str(TRACH) num2str(FOLD) num2str(TRACT) num2str(NOISE) '  '];
-            else
-                % the vowel of a loaded combi file (combiload); filename is also
-                % set by fold calc, tract calc, dialogs etc., so check that it is one
-                % (with 'out_vf_n10000' the vowel became '_n' and nothing was found)
-                if ischar(filename) && numel(filename) >= 8 && startsWith(filename, {'out_c', 'outmc'})
-                    SD_NAMES(2,7:8) = filename(7:8);
-                end
-                SD_NAMES(value,:) = sprintf('%-15s', voxcombiname());   % same name as combicalc saves under
-            end;
+            % (FE mode: the name had 'cF' at position 5, #74: a control file
+            % now adds its name at the end, see voxcombiname)
+            % the vowel of a loaded combi file (combiload); filename is also
+            % set by fold calc, tract calc, dialogs etc., so check that it is one
+            % (with 'out_vf_n10000' the vowel became '_n' and nothing was found)
+            if ischar(filename) && numel(filename) >= 8 && startsWith(filename, {'out_c', 'outmc'})
+                SD_NAMES(2,7:8) = filename(7:8);
+            end
+            combiname = voxcombiname();   % same name as combicalc saves under
+            SD_NAMES(value,:) = sprintf('%-15.15s', combiname);   % longer with a control file
             set(Hndl.FoldCalc,    'Enable', 'off')
             set(Hndl.TractCalc,   'Enable', 'off')
             set(Hndl.combi,       'Enable', 'on')
@@ -1093,26 +1113,25 @@ switch action
             end
         end;
 
-        % check for FE mode
-        if ischar(filename) && contains(filename,'FE')
-            PARA = 1;
-        elseif ischar(filename) && contains(filename,'out_cF')
-            PARA = 1;
-        else
-            PARA = 0;
-        end;
+        % (the FE mode set PARA here when the global filename contained 'FE'
+        % or 'out_cF' and then loaded its results in a branch of its own;
+        % the parameter mode's popup set COF to load filename directly.
+        % Since #74 controlled and parameter-mode results are loaded here
+        % like all others.)
 
-
-        if ((value == 1)|(value == 2)|(value == 4))& ~PARA & ~IMPORT    % fold, tract or combi signal (only when PARA = 0)
+        if ((value == 1)|(value == 2)|(value == 4)) & ~IMPORT    % fold, tract or combi signal
+            if value ~= 1 && isfield(data, 'out')
+                data = rmfield(data, 'out');   % of the previous vowel (#87)
+            end
             % Load file, if available. Otherwise, give empty plot and message in title
-            if COF ==  1
-                file = filename;
+            if value == 4
+                file = combiname;   % may be longer than SD_NAMES (control file)
             else
                 file = SD_NAMES(value,:);
                 file(file ==  ' ') = []; % get rid of extra blanks in filename
             end;
             try
-                Infile = load(file);
+                Infile = load(voxoutdir(file));   % results are in out/ (#29)
                 try   % no data struct in file? (old data format)
                     data.Fs = Infile.Fs;
                     data.y  = Infile.y(:)';
@@ -1139,7 +1158,7 @@ switch action
                         % into out/ (was [WORKDIR,'\out'] without separator:
                         % outout_fm_a.mat in the VOX folder; the variable path
                         % also hid the MATLAB function) (#12)
-                        save(fullfile(WORKDIR, 'out', ['out',modechar,vowelname]),'data');
+                        save(voxoutdir(['out',modechar,vowelname]),'data');
                     end
                     if (value ==  1)|(value ==  4)   % fold or combi file
                         try
@@ -1210,93 +1229,7 @@ switch action
                 n = SD_DISP;
                 eval([SD_PLOTCMD(n,:)]);
                 title(['"' ,strrep(file, '_', '\_') '" not present - calc it?!']);
-                COF = 0;
             end; % of try - catch
-        elseif PARA
-            if ischar(filename) && contains(filename,'out_cF')
-                file = filename;
-            elseif get(Hndl.FE, 'value') ==  1;
-                file = SD_NAMES(value,:);
-                file(14) = '_';
-                file(15:17) = filename(3:5);
-                file(file ==  ' ') = []; % get rid of extra blanks in filename
-            elseif ischar(filename) && contains(filename,'FE')
-                file = filename;
-            end;
-            try
-                Infile = load(file);
-                try   % no data struct in file? (old data format)
-                    data.Fs = Infile.Fs;
-                    data.y  = Infile.y(:)';
-                    disp('Old data format!');
-                catch   % generate data struct
-                    if (value ==  2)|(value ==  4)   % tract or combi file
-                        data = Infile.data;
-                    end
-                    if (value ==  1)|(value ==  4)   % fold or combi file
-                        try
-                            data.Infold = Infile.data.Infold;
-                            data.filename = Infile.data.filename;
-                        end
-                    end;
-
-                    try
-                        data.batch = Infile.data.batch;
-                    end
-                    data.Fs = Infile.data.Fs;
-                    try
-                        data.y  = Infile.data.y(:)';
-                    end
-                end
-                try
-                    data.properties.radimp = Infile.data.properties.radimp;
-                catch
-                    data.properties.radimp = radimproutine;
-                end
-
-                try
-                    data.t = (0:length(data.y)-1)/data.Fs;
-                end
-                % length of the displayed signal; it does not change the
-                % Duration field any more (was TMAX = data.Tmax)
-                if ~isfield(data, 'Tmax')
-                    try
-                        data.Tmax = max(data.t)*1000;
-                    catch err
-                        disp(['signal without time vector: ' err.message]);
-                    end
-                end
-                set(Hndl.figureNumber,'UserData',data);
-                n = SD_DISP;
-                eval([SD_PLOTCMD(n,:)]);  % call to plot_tuf,plot_puf or plot_spec
-                try
-                    title(['"', strrep(data.filename, '_', '\_'), '", Fs = ', num2str(data.Fs) 'Hz']);
-                catch
-                    title(['"', strrep(file, '_', '\_'), '", Fs = ', num2str(data.Fs) 'Hz']);
-                end;
-
-
-            catch % import did not workedit
-                data.y = [-1 1 0 -1 0 1 -1];
-                data.Fs = 1;
-                data.z = [-1 1 0 -1 0 1 -1];
-                data.t = (0:length(data.y)-1)/data.Fs;
-                set(Hndl.figureNumber,'UserData',data);
-                data = get(Hndl.figureNumber,'UserData');
-                set(Hndl.figureNumber,'UserData',data);
-                n = SD_DISP;
-                eval([SD_PLOTCMD(n,:)]);
-                title(['"' strrep(file, '_', '\_') '" not present - calc it?!']);
-                COF = 0;
-            end; % of try - catch
-            %     data.suffix = suffix;
-            %     data.y = [-1 1 0 -1 0 1 -1];
-            %     data.Fs = 1;
-            %     data.t = (0:length(data.y)-1)/data.Fs;
-            %     n = SD_DISP;
-            %     eval([SD_PLOTCMD(n,:)]);
-            %     !title('Parametermode!!');
-
         elseif IMPORT
             %data = get(Hndl.figureNumber,'UserData');
             data.y = [-1 1 0 -1 0 1 -1];
@@ -1313,13 +1246,13 @@ switch action
             SD_NAMES(1,:) = ['out_vf_n' num2str(Infold.register) ...
                 num2str(TRACH) num2str(FOLD) num2str(TRACT) num2str(NOISE) '  '];
             try % check sampling rates and decimate signal, if necessary.
-                S_vf = load(deblank(SD_NAMES(1,:)));
+                S_vf = load(voxoutdir(deblank(SD_NAMES(1,:))));   % results are in out/ (#29)
                 warning off
                 try % test if data struct exists in Fold file
                     S_vf.y  = S_vf.data.y;
                     S_vf.Fs = S_vf.data.Fs;
                 end
-                S_vt = load(deblank(SD_NAMES(2,:)));
+                S_vt = load(voxoutdir(deblank(SD_NAMES(2,:))));
                 try % test if data struct exists in Tract file
                     S_vt.y  = S_vt.data.y;
                     S_vt.Fs = S_vt.data.Fs;
@@ -1410,7 +1343,7 @@ switch action
 
         if value ==  5   % load matlab variable with Fs and y or data.Fs/data.y
 %            cd(LASTPATH)
-            [filename, pathname] = uigetfile('*.mat', 'choose input file');
+            [filename, pathname] = uigetfile(voxoutdir('*.mat'), 'choose input file');   % starts in out/ (#29)
             if filename ~=  0
                 LASTPATH = pathname;
                 filename = filename(1:(length(filename)-4));
@@ -1426,7 +1359,7 @@ switch action
                 data.pathname = pathname;
                 data.filename = filename;
                 cd(WORKDIR)
-                save('last_filename','data');   % save as 'last_filename'
+                save(voxoutdir('last_filename'),'data');   % save as 'last_filename', in out/ (#29)
                 set(Hndl.INPUT, 'value', 8);
                 vox('input');
             end;
@@ -1434,7 +1367,7 @@ switch action
 
         if value ==  6   % load microsoft wav file
 %            cd(LASTPATH)
-            [filename, pathname] = uigetfile('*.wav', 'choose input file');
+            [filename, pathname] = uigetfile(voxoutdir('*.wav'), 'choose input file');   % starts in out/ (#29)
             if filename ~=  0
                 %      LASTPATH = data.pathname;
                 data = struct();   % only the signal goes to last_filename, not the GUI data
@@ -1461,7 +1394,7 @@ switch action
                 SD_NAMES(value,:) = [filename blanks(15-length(filename))];
                 data.filename = filename;
                 data.pathname = pathname;
-                save('last_filename','data');
+                save(voxoutdir('last_filename'),'data');
                 set(Hndl.INPUT, 'value', 8);
                 vox('input');
             end;
@@ -1497,7 +1430,7 @@ switch action
                     data.filename = [data.filename(1:12) '...'];
                 end;
                 SD_NAMES(value,:) = [data.filename blanks(15-length(data.filename))];
-                save('last_filename', 'data');
+                save(voxoutdir('last_filename'), 'data');
                 set(Hndl.INPUT, 'value', 8);
                 vox('input');
             end;
@@ -1506,8 +1439,8 @@ switch action
 
         if value ==  8   % load last filename
 
-            if isfile(fullfile(WORKDIR, 'last_filename.mat'))
-                L = load(fullfile(WORKDIR, 'last_filename.mat'), 'data');
+            if isfile(voxoutdir('last_filename.mat'))
+                L = load(voxoutdir('last_filename.mat'), 'data');
                 % replace only the signal: the model data (radius, properties,
                 % ...) must stay for Tract Calc; drop the impedance and the
                 % internal signals (out, shown by GRON/waterfall) of the
@@ -1536,8 +1469,8 @@ switch action
         end;
 
         if value ==  9   % load last recorded signal
-            if isfile(fullfile(WORKDIR, 'recorded.mat'))
-                L = load(fullfile(WORKDIR, 'recorded.mat'), 'data');
+            if isfile(voxoutdir('recorded.mat'))
+                L = load(voxoutdir('recorded.mat'), 'data');
                 % replace only the signal, keep the model data (see LastFile)
                 data = get(Hndl.figureNumber,'UserData');
                 data = rmfield(data, intersect({'z', 'out'}, fieldnames(data)));
@@ -1560,6 +1493,13 @@ switch action
                 title('nothing recorded yet - press REC');
             end
         end;
+
+        % A loaded result does not change the number of tube segments of the
+        % next calculation, just as it does not change the Duration field
+        % (results before #97 would bring back 2 segments)
+        loaded = get(Hndl.figureNumber, 'UserData');
+        loaded.properties.maxsegments = MAXSEGMENTS;
+        set(Hndl.figureNumber, 'UserData', loaded);
 
         Fs = get(Hndl.Fs, 'value');
         set(Hndl.figureNumber,'pointer','arrow');
@@ -1591,6 +1531,15 @@ switch action
                 %foldmod('defaults');%mo
             end
         end;
+
+        if (GRONT ==  1 || GRONT ==  3) && ~CALC && value <= 4
+            % the window of the waterfall plot shows the same vowel (#87)
+            try
+                voxwaterfall('show', false);
+            catch err
+                warning('Waterfall plot not possible: %s', err.message);
+            end
+        end
 
         try   % refresh ModTract window
             get(Hndl.ModTractFig, 'UserData');
@@ -1653,20 +1602,6 @@ switch action
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
 
-        % data display callback.
-    case 'datadisplay'
-        data = get(Hndl.figureNumber,'UserData');
-        Mode = data.properties.mode;
-        if get(Hndl.ModFold, 'value') ==  1;
-            % modify foldmod display
-        end;
-        if exist('Hndl.figureNumber')
-            set(findobj('Tag','maxdevlimit'),'Enable','off');
-            set(findobj('Tag','maxsegments'),'Enable','off');
-            set(findobj('Tag','devlimit'),'Enable','off');
-            set(findobj('Tag','segments'),'Enable','off');
-        end;
-
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
         % Display callback.
@@ -1682,22 +1617,26 @@ switch action
         % END of Display callback section
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
-    case 'paradisplay'
+    case 'paradisplay'   % list of control files (was: FE inputs)
         if get(Hndl.FE, 'value') ==  1;
-            outfilename = get(Hndl.PARAM,'String');
-            filevalue   = get(Hndl.PARAM,'Value');
-            name        = char(outfilename(filevalue));
-            COF = 1;
-            if ischar(name) && contains(name,'FE')
-                filename = name;
-                PARA     = 1;
-                count    = 1;
-            else
-                filename = name;
-            end;
-
-            vox('input');
+            voxcontrolfile('choose');   % "other file..." opens a dialog
+            if ~CALC
+                vox('input');   % the result with this control file, if any
+            end
         end;
+
+        % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
+        % setcontrol: choose a control file from a script or another program,
+        % vox('setcontrol', file); vox('setcontrol', '') switches it off (#74)
+    case 'setcontrol'
+        if nargin < 2 || isempty(var)
+            voxcontrolfile('select', '');
+        else
+            voxcontrolfile('select', var);
+        end
+        if ~CALC
+            vox('input');
+        end
 
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
@@ -1749,7 +1688,7 @@ switch action
             data.t = t;
             data.Fs =  Fs;
             data.filename = 'recorded';
-            save('recorded', 'data');
+            save(voxoutdir('recorded'), 'data');   % LastRec loads it from out/ (#29)
             %    set(Hndl.figureNumber,'UserData',data);
             %    n = SD_DISP;
             %    eval([SD_PLOTCMD(n,:)]);
@@ -1782,44 +1721,15 @@ switch action
 
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
-    case 'FEchange'
+    case 'FEchange'   % checkbox "Control" (was: FE mode, #74)
+        % control files: subglottal pressure, vocal fold tension, mouth
+        % opening and positions of the vocal folds over time (voxcontrolread);
+        % the old FE*.txt are such files. The list shows those in
+        % examples/control/ and out/; the global filename is no longer used.
         if get(Hndl.FE, 'value') ==  1;
-            found       = false;
-            FEswitch    = 1;
-            files       = dir;
-            [reng, col] = size(files);
-            ii = 1;
-            for r = 1:numel(files)   % 1:size(files) is an error for a size vector
-                list(r,1) = {files(r).name};
-                list1(r,1:length(list{r})) = list{r};
-                if r >=  3
-                    fnam = files(r).name;
-                    if startsWith(fnam, 'FE')   % fnam(1:2) failed for names shorter than 2
-                        list3(1, ii) = {fnam};
-                        ii = ii + 1;
-                        found = true;
-                    end
-                end
-            end
-
-            if (found)
-                set(findobj('Tag','popup' ),'String',list3)
-                set(Hndl.PARAM, 'String', list3);
-
-                outfilename = get(Hndl.PARAM,'String');
-                filevalue   = get(Hndl.PARAM,'Value');
-                fnnn        = outfilename(filevalue);
-                filename    = char(fnnn);
-            else
-                disp('no FE files found.');
-            end
+            voxcontrolfile('list');
         else
-            FEswitch = 0;
-            set(Hndl.PARAM, 'Value', 2);
-            list3 = char(' ',' ');
-            set(findobj('Tag','popup' ),'String',list3)
-            set(Hndl.PARAM, 'String', list3);
-            filename = [];
+            voxcontrolfile('select', '');
         end;
         if ~CALC
             vox('input');
@@ -1827,7 +1737,8 @@ switch action
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
     case 'combiload'
-        [loadname, pathname] = uigetfile('****c*.mat', 'choose combi input file');
+        % starts in out/, where vox('input') looks for the combi result (#29)
+        [loadname, pathname] = uigetfile(voxoutdir('****c*.mat'), 'choose combi input file');
         if ischar(loadname)   % dialog not cancelled
             filename = loadname;
             vox('input');
@@ -2075,7 +1986,6 @@ switch action
         value = get(Hndl.INPUT, 'Value');
         file = SD_NAMES(value,:);
         file(file ==  ' ') = []; % get rid of extra blanks in filename
-        path      = '';
         filename  = file;
         extension = '';
         %  filestring = [path filename extension];
@@ -2087,10 +1997,10 @@ switch action
         s = (2*s./(maxy-miny)-(maxy+miny)/(maxy-miny))./1.0001;
         figure(372);plot((1:length(s))./data.Fs, s);   % rate of the signal, not of the GUI (#57)
         [~, filename] = fileparts(filename);   % 'a.wav' -> 'a', avoids 'a.wav.wav'
-        audiowrite([path filename '.wav'], s, data.Fs);
+        audiowrite(voxoutdir([filename '.wav']), s, data.Fs);   % automatic copy, into out/ (#29)
         sound(s, data.Fs);
         %mo
-        initfilename = ['out_*.wav'];
+        initfilename = voxoutdir('out_*.wav');   % the dialog starts in out/
         [filename, pathname] = uiputfile(initfilename, 'choose output wav file');
         if ischar(filename)   % dialog not cancelled
             [~, filename] = fileparts(filename);   % uiputfile already adds .wav

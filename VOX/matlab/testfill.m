@@ -18,11 +18,15 @@ function   testfill(xv, zv, dv, thv, xm, zm, dm, thm, a, MAXM, refresh, zmax, zm
 %   them with a gap of 0.1 mm; one edge used the offset of the mucosa for
 %   the vocalis.
 % Every face has 6 vertices (rectangles repeat their last vertex).
+% All faces of the vocalis masses are one patch, all of the mucosa masses
+% another one (#77: one object per face took much longer to draw); columns
+% of XData, YData, ZData: front, medial, top of mass 1, then of mass 2, ...
 
 global Hndl
 
 j=2; % only one fold (1=left, 2=right)
 tol = 1e-9;   % [m]: a mucosa lying on the vocalis does not overlap it
+[Xva, Yva, Zva, Xma, Yma, Zma] = deal(zeros(6, 3*MAXM));   % faces of all masses
 
 for i = 1:MAXM
    % edges [m]: medial edge with the offset, as in the top view, not beyond
@@ -62,39 +66,25 @@ for i = 1:MAXM
    [Xm, Ym, Zm] = faces(Pf, [y0 zb; y1 zb; y1 mz2; y0 mz2], ...
       [m1 y0; m1 y1; xb y1; xb y0], m1, y0, mz2);
 
-   tcolor(1,1,1:3) = [.5 .5 .5];
-   if refresh
-      for ii = 1:size(Xv,2)
-         set(Hndl.plotmassrec21(i,ii), 'XData', Xv(:,ii));
-         set(Hndl.plotmassrec21(i,ii), 'YData', Yv(:,ii));
-         set(Hndl.plotmassrec21(i,ii), 'ZData', Zv(:,ii));
-      end
-   else
-      %  	hold on
-      Hndl.plotmassrec21(i,:) = fill3(Xv,Yv,Zv,tcolor);
-   end
-   tcolor(1,1,1:3) = [.7 .7 .7];
-   if refresh
-      for ii = 1:size(Xm,2) % for each face
-         set(Hndl.plotmassrec22(i,ii), 'XData', Xm(:,ii));
-         set(Hndl.plotmassrec22(i,ii), 'YData', Ym(:,ii));
-         set(Hndl.plotmassrec22(i,ii), 'ZData', Zm(:,ii));
-      end
-   else
-      Hndl.plotmassrec22(i,:) = fill3(Xm,Ym,Zm,tcolor);
-      %		rectangle('Position',[-1/2*a*1000, zmin, ...
-      %		1/2*a*1000, zmax-zmin], 'FaceColor', [0.4 0.4 0.4], ...
-      %		'Parent', Hndl.plotmassax2);
-
-      axis([0 3 0 15 -2 3]);
-      view(3)
-      xlabel('x [mm]')
-      ylabel('y [mm]')
-      zlabel('z [mm]')
-      %    drawnow
-      %    hold off
-   end % of if refresh
+   col = 3*(i-1) + (1:3);
+   Xva(:,col) = Xv;  Yva(:,col) = Yv;  Zva(:,col) = Zv;
+   Xma(:,col) = Xm;  Yma(:,col) = Ym;  Zma(:,col) = Zm;
 end % of for i = 1:MAXM
+
+if refresh
+   voxsetchanged(Hndl.plotmassrec21, 'XData', Xva, 'YData', Yva, 'ZData', Zva);
+   voxsetchanged(Hndl.plotmassrec22, 'XData', Xma, 'YData', Yma, 'ZData', Zma);
+else
+   Hndl.plotmassrec21 = patch('Parent', Hndl.plotmassax2, ...
+      'XData', Xva, 'YData', Yva, 'ZData', Zva, 'FaceColor', [.5 .5 .5]);
+   Hndl.plotmassrec22 = patch('Parent', Hndl.plotmassax2, ...
+      'XData', Xma, 'YData', Yma, 'ZData', Zma, 'FaceColor', [.7 .7 .7]);
+   axis([0 3 0 15 -2 3]);
+   view(3)
+   xlabel('x [mm]')
+   ylabel('y [mm]')
+   zlabel('z [mm]')
+end % of if refresh
 
 
 function [X, Y, Z] = faces(front, medial, top, x0, y0, z0)

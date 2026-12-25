@@ -108,10 +108,16 @@ switch action
 
       if get(Hndl.INPUT,'Value') == 4
          popupStr = char('stairs','tubes','import');
-         popmode = 3;
       else
          popupStr = char('stairs','tubes');
-         popmode = 2;
+      end
+      % model of the main window (was always 'tubes', in Combi 'import': the
+      % shape was then not drawn again after a change, #82)
+      popmode = get(Hndl.TractCalcMode,'Value');
+      if popmode == 4 && size(popupStr,1) == 3
+         popmode = 3;    % import
+      elseif popmode > 2
+         popmode = 1;
       end
 
       Hndl.TractMod.Mode = uicontrol('Style','popup',...
@@ -206,6 +212,14 @@ switch action
          'Enable','on',...
          'Callback','areas3(''defaults'')',...
          'String','defaults');
+
+      uicontrol('Style','togglebutton',...
+         'Units','normalized',...
+         'Position',[.76 .935 .19 .055],...
+         'Tag','resonances',...
+         'TooltipString','Transfer function, lip opening, search for the strongest resonance',...
+         'Callback','voxtractvary(''toggle'')',...
+         'String','Resonances');
 
       set(linehandle,'ButtonDownfcn','areas3(''down'');');
       set(linehandle,'UserData',data.radius);
@@ -569,6 +583,9 @@ switch action
       %====================================================================================
       % refresh callback
    case 'refresh'
+      if ~(isfield(Hndl, 'ModTractFig') && any(ishghandle(Hndl.ModTractFig)))
+         return	% the user has closed the window (#88)
+      end
       set(0,'CurrentFigure',Hndl.ModTractFig)
       data = get(Hndl.figureNumber, 'UserData');
       data.properties.mode = get(Hndl.TractMod.Mode,'Value');	% tract or stairs
@@ -724,7 +741,11 @@ switch action
       % Maxsegments callback
    case 'maxsegments'
       data = get(Hndl.figureNumber, 'Userdata');
-      data.properties.maxsegments = str2num(get(gcbo,'String'));
+      value = str2double(get(findobj('Tag','maxsegments'),'String'));
+      if value >= 1   % otherwise the old value comes back
+         MAXSEGMENTS = floor(value);   % for all vowels until the next proposal (#97)
+         data.properties.maxsegments = MAXSEGMENTS;
+      end
       set(Hndl.figureNumber, 'Userdata',data);
       areas3('refresh');
 
@@ -798,10 +819,11 @@ switch action
       % Defaults Callback
    case 'defaults'
       data=get(Hndl.figureNumber, 'UserData');
+      MAXSEGMENTS = voxmaxsegments;
       datainit(MAXSEGMENTS,MAXDEVLIMIT, ...
          XI, Xi0, radimproutine);	% initialize data struct
       areas3('refresh');
-      ms = voxduration(get(Hndl.INPUT,'Value'));   % was TMAX = 10
+      ms = voxduration(get(Hndl.INPUT,'Value'), get(Hndl.TractCalcMode,'Value') == 2);   % was TMAX = 10
       if ~isempty(ms)
          TMAX = ms;
          vox('refreshDuration','strsli');
@@ -829,3 +851,7 @@ switch action
       set(Hndl.figureNumber, 'UserData',data);
       close(Hndl.ModTractFig);
 end;
+
+if ~any(strcmp(action, {'down', 'tubecalc', 'done'}))
+   voxtractvary('update');   % transfer function and lips, if shown (#82)
+end

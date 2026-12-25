@@ -18,7 +18,10 @@ modernised at the Detmold University of Music (Music Acoustics).
   function and input impedance
 - **Coupling:** convolution of fold and tract signals, or simultaneous ("combi")
   calculation including trachea, glottal interaction and turbulence noise
-- **Batch and parameter modes** for series of simulations
+- **Batch and parameter modes** for series of simulations; **control files**
+  that vary subglottal pressure, vocal fold tension, mouth opening and the
+  positions of the vocal folds over time (e.g. a vibrato), written by hand
+  or by other programs (`VOX/matlab/examples/control/`)
 - **Output:** time signal, spectrum, spectrogram, mass deflection,
   phonovibrogram, WAV export
 
@@ -48,12 +51,16 @@ cd vox/VOX/matlab
 vox
 ```
 
-VOX stays in this folder and saves its results there.
+VOX stays in this folder. Everything it writes (results, WAV exports, movies,
+session files) goes into the subfolder `out/`, which git ignores; the save and
+load dialogs start there. Results of older VOX versions that are still next to
+`vox.m` are moved into `out/` at the start. Example results are in `examples/`.
 
 1. Choose the operation mode in the **Input** menu (upper right): Folds, Tract,
    VF*VT or Combi. VOX shows a result of this mode that was calculated before, if
    there is one. It also sets **Duration of signal** (upper left) to the default
-   of the mode: 200 ms for Folds and Combi, 20 ms for Tract. Loading files and
+   of the mode: 200 ms for Folds and Combi, 20 ms for Tract
+   (50 ms with tubes, which also get at most 10 segments). Loading files and
    changing the configuration (checkboxes, register, vowel) keep the duration.
 2. Set the parameters and start the calculation:
    - Folds: **Calc** in the vocal fold panel

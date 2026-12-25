@@ -107,7 +107,7 @@ for k = 1:40
     G{end}(2:end,2) = G{end}(1:end-1,3);   % continuous radius
 end
 nbad = 0;
-Td = voxduration(2);   % default Tract duration [ms], 20 ms
+Td = voxduration(2, true);   % default Tract duration with tubes [ms], 50 ms
 for k = 1:numel(G)
     [y, ~, P] = ctim2(G{k}, Td, xi);
     nb  = round(0.002*P.out.Fs);   % envelope per 2 ms

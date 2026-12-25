@@ -217,11 +217,13 @@ if MAXM < 1
       - Dtzm(i,2) * ((zm(i,1) - z0mmaxmp1) - (zm_1(i,1) - z0mmaxmp1))/T;
 end
 
-testfdxv1(n,1:MAXM) = fdxv(1,:);
-testfdxv2(n,1:MAXM) = fdxv(2,:);
-testfdxm1(n,1:MAXM) = fdxm(1,:);
-testfdxm2(n,1:MAXM) = fdxm(2,:);
-testfdzv1(n,1:MAXM) = fdzv(1,:);
-testfdzv2(n,1:MAXM) = fdzv(2,:);
-testfdzm1(n,1:MAXM) = fdzm(1,:);
-testfdzm2(n,1:MAXM) = fdzm(2,:);
+if GRON   % only for the display in siggi; one more row per sample
+   testfdxv1(n,1:MAXM) = fdxv(1,:);
+   testfdxv2(n,1:MAXM) = fdxv(2,:);
+   testfdxm1(n,1:MAXM) = fdxm(1,:);
+   testfdxm2(n,1:MAXM) = fdxm(2,:);
+   testfdzv1(n,1:MAXM) = fdzv(1,:);
+   testfdzv2(n,1:MAXM) = fdzv(2,:);
+   testfdzm1(n,1:MAXM) = fdzm(1,:);
+   testfdzm2(n,1:MAXM) = fdzm(2,:);
+end

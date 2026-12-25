@@ -19,13 +19,18 @@ accessible; do not push there).
   `contforc.m`, `cplforc.m`, `dampforc.m`; integration in `deq16m.m`
 - `tractsig.m`, `voctract.m` – vocal tract, stairs; `ctim2.m` with `coneprepare.m`
   and `conestep.m` – vocal tract, tubes (conical segments, see
-  `docs/conical-tubes.md`; `propagator.m`, `preparation.m` etc. are the former,
-  unstable formulation, unused)
+  `docs/conical-tubes.md`; the former, unstable formulation `propagator.m`,
+  `preparation.m` etc. was removed in #19, list in `docs/HISTORY.md`)
 - `combicalc.m` – coupled fold/tract simulation
 - `noisesig.m` – turbulence noise
 - `foldmod.m`, `areas3.m` – interactive editors for fold and tract geometry
-- `controlfile.m`, `parametermode.m` – batch and parameter modes
-- `out/` – example results (generated data, should not be version-controlled)
+- `controlfile.m`, `parametermode.m` – batch and parameter modes; `voxcontrol*.m` –
+  control files (parameters over time in a combi run, #74)
+- `out/` – everything VOX writes (results, session files, WAV, movies, CSV); ignored
+  by git. Build every path of a file that VOX writes or reads back with
+  `voxoutdir(name)`; `voxmoveoutput.m` moves files of older versions from next to
+  `vox.m` into `out/` at the start (#29)
+- `examples/` – example results of older versions (tracked; VOX does not write there)
 - `tests/` (repository root) – test suite, see Testing
 
 ## Environment
@@ -49,7 +54,7 @@ accessible; do not push there).
   many windows and waitbars. Start long runs as background jobs and do not wait idle.
 - Use the suite in `tests/`: `matlab -noFigureWindows -batch "cd tests; runvoxtests"`
   (see `tests/README.md`). It works on copies of `VOX/matlab` in `tempdir`, because VOX
-  saves its results into its own folder, and compares with the branch `main`:
+  saves its results into its own folder (`out/`), and compares with the branch `main`:
   Code Analyzer of the changed files, bit-identical regression runs, GUI sweep over
   all controls of the main window (file dialogs stubbed as cancelled), tube model
   against a frequency-domain reference.
@@ -124,3 +129,8 @@ Full history, earlier versions and the Java port: `docs/HISTORY.md`.
 - Architecture debt: ~84 global variables, many `try` blocks without `catch`,
   computation and GUI interleaved. Long-term goal: port to Python, with the same
   reference tests as acceptance criteria.
+- Parameter mode (Para) and control files (former FE mode): external programs or
+  parameter files control the suspension (ends of the vocal folds), the vocal folds
+  (subglottal pressure, tension) and the mouth opening over time, e.g. a vibrato;
+  analysis of the 2010 state and implementation in `docs/parametermode.md` (#74),
+  format in `VOX/matlab/examples/control/README.md`.

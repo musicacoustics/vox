@@ -1,65 +1,36 @@
 % extract the combicalc stuff for better readability
 
-if PROFILE ==  1
-    data     = get(Hndl.figureNumber, 'UserData');
-    iniinput = get(Hndl.INPUT,'Value');
-    vowel    = get(Hndl.VOWEL,'Value');
-    TVAKT    = get(Hndl.tvakt,'Value');
-    PTG      = get(Hndl.ptg,'Value');
-    datas    = struct('data',data,'Infold',Infold,'MODFOLD',MODFOLD,'PARA',PARA,'BATCH',BATCH,'TRACH',TRACH,'FOLD',FOLD, ...
-        'TRACT',TRACT,'NOISE',NOISE,'vowel',vowel,'iniinput',iniinput,'TVAKT',TVAKT,'PTG',PTG, ...
-        'TMAX',TMAX,'Fs',Fs,'MAXSEGMENTS',MAXSEGMENTS,'MAXDEVLIMIT',MAXDEVLIMIT,'XI',XI,'Xi0',Xi0,...
-        'MAXM',MAXM,'GRON',GRON);
-    parametermode('getdata',datas);
-    %    break;
-end
+% (the parameter mode stored its profiles here when PROFILE was set and
+% then calculated; parametermode('save') stores them itself since #74)
 
 CALC = 1;
 setenable(CALC)
 
-% is FE mode activated...
-isfe = get(Hndl.FE, 'Value');
-
 Infold.combicalc = 1;
 
-% FE mode init
-if isfe
-    if ischar(filename) && contains(filename,'FE')
-        PARAMANZ = 14;
-        fnam = filename;
-        fid  = fopen(filename);
-        if fid == -1
-            [errmsg, errnum] = ferror(fid);
-            if errnum ~= 0
-                disp(['1: ' errmsg]);
-            end
-        else
-            fid  = fopen(fnam);
-            if fid>0
-                [errmsg, errnum] = ferror(fid);
-                if errnum ~= 0
-                    disp(['2: ' errmsg]);
-                else
-                    % dont know why i did this (basti)
-                   % display([filename ' not found. so use: ' fnam]);
-                end
-            else
-                errnum = -1;
-            end
-        end
-        if errnum == 0
-            disp(['using ' fnam ' as FE input file'])
-            a    = fscanf(fid,'%f',[PARAMANZ inf]);
-            fclose(fid);
-            b    = a';
-            time = max(b(:,1));
-            TMAX = time;
-        else
-            disp('FE input file not found');
-            isfe = 0;
-        end
-    else
-        isfe = 0;
+% control file (Control checkbox, parameter mode, vox('setcontrol')):
+% subglottal pressure, vocal fold tension, mouth opening and positions of
+% the vocal folds over time, applied in every sample (#74; replaces the
+% FE mode, which read FE*.txt here and in parameterfile_var)
+controlname = voxcontrolfile();
+
+% stairs: the sample frequency has to be an integer part of the rate of the
+% tract model, which depends on the vowel; set the nearest one (#79; was an
+% error in the time loop, "Fs must be 67803/n", that left VOX locked). The
+% field keeps the frequency chosen by the user for the next vowels.
+if get(Hndl.TractCalcMode, 'Value') ==  1
+    chosenrate = Fs;
+    lastchange = getappdata(Hndl.FsStr, 'voxcombirate');   % [chosen, set]
+    if ~isempty(lastchange) && lastchange(2) ==  Fs
+        chosenrate = lastchange(1);
+    end
+    [combirate, countmax] = voxcombirate(get(Hndl.VOWEL, 'value'), chosenrate);
+    if combirate ~=  Fs
+        fprintf('combi: sample frequency changed from %g to %g Hz, it has to fit the vocal tract of this vowel (stairs)\n', Fs, combirate);
+        Fs = combirate;
+        set(Hndl.FsStr, 'String', num2str(Fs));
+        set(Hndl.Fs, 'value', Fs);
+        setappdata(Hndl.FsStr, 'voxcombirate', [chosenrate, combirate]);
     end
 end
 
@@ -67,71 +38,10 @@ end
 n_samples = ceil(TMAX/1000*Fs);%mo: /1000 für ms
 t         = [0:n_samples-1]/Fs;   % time beam for graphic display
 kk        = 1;
-ik        = 1; % index of timestep in fe vector
 
 if n_samples > 0
     % combicalc loop
     for ii = 1:n_samples
-        % read FE file stuff in
-        if isfe
-%             display('femode');
-            time = b(ik,1);
-            time;
-            if t(ii) ==  TMAX
-                return % stop execution
-            else
-                % basti (FE mode):
-                % is there a timestep where we have to change the parameters?
-                % do we need to interpolate here?
-
-                % read parameters from vector
-%                 ik
-                time            = b(ik,1);
-                refactor        = 1000; % this is cause later it is divided trough refactor, so we need to correct it here
-                Infold.wmaxla   = b(ik,2:4).*refactor;   % xyz-positions of vocalfolds left  anterior  (ary)
-%                 lllmaxX         = Infold.wmaxla(1)
-                Infold.w0lp     = b(ik,5:7).*refactor;   % xyz-positions of vocalfolds right posterior (thyr)
-                Infold.wmaxra   = b(ik,8:10).*refactor;  % xyz-positions of vocalfolds left  anterior  (ary)
-%                 rrrmaxX         = Infold.wmaxra(1)
-                Infold.w0rp     = b(ik,11:13).*refactor; % xyz-positions of vocalfolds right posterior (thyr)
-
-
-                Infold.k1     = 2;
-                Infold.k2     = 4.5;
-
-                % read active stress if not null
-                hastvakt = 0;
-                if (b(ik,14)>0)
-                    Infold.tvakt  = b(ik,14);
-                    hastvakt = 1;
-                    %display('found active stress in parameter file, so i use it...');
-                end
-
-
-                % set values to modfold-gui
-                if get(Hndl.ModFold, 'value') ==  1;
-                    MODFOLD = 1;
-                    foldmod('initialize');
-                    foldmod('refreshwmax','strsli');
-                    foldmod('refreshw0','strsli');
-                else
-                    MODFOLD = 0;
-                    try
-                        close(Hndl.ModFoldFig);
-                    end
-                end;
-                % set value to main gui
-                if hastvakt
-                    set(Hndl.tvaktStr, 'String', sprintf('%10.6f', Infold.tvakt)); % set text of slider
-                    vox('refreshtvakt','string'); % set slider to text value
-                end
-                if t(ii) >=  time
-                    ik  = ik + 1;
-                    disp(['use fe step: ' sprintf('%4d', ik)]);
-                end;              
-            end;
-        end;
-
         data = get(Hndl.figureNumber, 'UserData');
         % do it only once...combicalc init
         if ii ==  1
@@ -139,8 +49,18 @@ if n_samples > 0
             % same name as vox('input') looks for (was built separately there)
             combi_filename = [voxcombiname() '  '];
             control_init; % call script for initial parameter definitions
+            if ~isempty(controlname)   % values of the control file per sample
+                disp(['combi: control file ' controlname]);
+                ctrlstate   = voxcontrolapply('init', controlname, t);
+                % back to the values before the calculation also after an
+                % error (on the normal way this is done before saving)
+                ctrlcleanup = onCleanup(@() voxcontrolapply('restore', ctrlstate));
+            end
             timeindex = 1;  % initialize timeindex for batch
             if BATCH % called only once
+                % values before the run: the modulation started from the
+                % last modulated values of the previous run before (#74)
+                batchbase = struct('tvakt', Infold.tvakt, 'ptg', Infold.ptg, 'radius', data.radius);
                 modvar.actstr = Infold.tvakt;
                 modvar.subpre = Infold.ptg;
                 modvar.radius = data.radius;
@@ -155,7 +75,7 @@ if n_samples > 0
                 end
                 file(file ==  ' ') = []; % get rid of extra blanks in filename
                 try
-                    foldfile  = load(file);   % hier werden y, filename etc überschrieben!
+                    foldfile  = load(voxoutdir(file));   % hier werden y, filename etc überschrieben! (in out/, #29)
                     if foldfile.data.Fs ==  Fs    % file Fs = global Fs -> do nothing
                     elseif foldfile.data.Fs > Fs
                         disp('decimate vocal fold signal...');
@@ -225,6 +145,8 @@ if n_samples > 0
             end
 
             Hndl.mainwaitfigure = voxwaitbar(0, 'Calculating combined fold/tract signal...');
+            voxwaterfall('start', n_samples, 1000*n_samples/Fs, 10);
+            voxdrawdue('last', n_samples);
 
             % why is this:
             BRK      = 0;
@@ -308,6 +230,12 @@ if n_samples > 0
             end
         end;
 
+        % control file: pressure, tension, positions, mouth of this sample
+        % (after the batch mode, so that the control file wins) (#74)
+        if ~isempty(controlname)
+            voxcontrolapply('apply', ctrlstate, ii);
+        end
+
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % call Vocal Folds calculation program
@@ -372,22 +300,7 @@ if n_samples > 0
                 % == == == == == == == == == == == == == == == == == == == == == == == == == == =
                 % loop for calculation of countmax*tractsignal
                 % == == == == == == == == == == == == == == == == == == == == == == == == == == =
-                % test if sampling rate is appropriate
-                vowel = get(Hndl.VOWEL,'value');
-                if vowel < 11
-                    FsRef = 88200;
-                elseif vowel < 15
-                    FsRef = 67803;
-                else
-                    FsRef = 117489;
-                end
-                if rem(FsRef, Fs) ~=  0  % test if n*Fs = 88200
-                    error(['Fs must be ' num2str(FsRef) '/n, n = INT']);
-                    %          close(Hndl.mainwaitfigure);  % close waitbar
-                    %          vox('quit');
-                else
-                    countmax = FsRef/Fs;
-                end;
+                % (countmax steps per sample, see voxcombirate)
                 for count = 1:countmax
                     %          [p_out_all(ii,:), pin_gl_ac, PARTRACT] = tractsig(ii, ...
                     %            PARTRACT, vowelname, glotarea, out_vf_voc, PARNOISE);
@@ -412,24 +325,6 @@ if n_samples > 0
                     out_vf_voc, PARNOISE, glotarea, radimproutine);
                 Infold.pin_gl_ac = pin_gl_ac;
                 y_out_all(:,ii) = PARCTIM.p_boundaries;   % tube ends, glottis to mouth (sizetubes+1)
-                if (GRONT ==  1) | (GRONT ==  4)
-                    if voxfigflag('Wave propagation in the vocal tract',1) ==  1
-                        set(0,'CurrentFigure',Hndl.voctractfig)
-                        set(Hndl.voctractfig,'CurrentAxes',Hndl.voctractfigplot)
-                        waterfall(t(1:ii), 1:sizetubes+1, y_out_all);
-                        view(0,85)
-                        grid off
-                    else   % create figure
-                        Hndl.voctractfig = figure('visible','on','NumberTitle','off', ...
-                            'Name','Wave propagation in the vocal tract','Units','normalized',...
-                            'Position',[.5 .05 .5 .4]);
-                        set(Hndl.voctractfig,'MenuBar', 'none');
-                        Hndl.voctractfigplot = axes;
-                        waterfall(t(1:ii), 1:sizetubes+1, y_out_all);
-                        view(0,85)
-                        grid off
-                    end
-                end;
                 % p_out_mouth from ctim2: pressure at the mouth end (was
                 % y_out_all(sizetubes,ii), the left end of the last tube)
                 data.out.t        = t(1:ii);
@@ -441,6 +336,31 @@ if n_samples > 0
                 Infold.pin_gl_ac = pin_gl_ac;
             end
         end;
+
+        % pressures along the tract for the waterfall plot; stairs and import had
+        % none in combi (#77)
+        if ~isequal(SD_NAMES(2,7:8), 'fi')
+            if get(Hndl.TractCalcMode, 'Value') ~=  2
+                if ii ==  1
+                    y_out_all = zeros(numel(PARTRACT.p_all), n_samples);
+                end
+                y_out_all(:,ii) = PARTRACT.p_all;
+            end
+            % shape of the tract beside the curves (#87); a control file, the
+            % batch mode or the editor may change it during the calculation
+            if ii ==  1 || ~isequal(data.radius, shaperadius)
+                shaperadius = data.radius;
+                if get(Hndl.TractCalcMode, 'Value') ==  2
+                    tractshape = voxtractshape(data.tubes);
+                else
+                    tractshape = voxtractshape(data.radius, data.spacing);
+                end
+                voxwaterfall('shape', tractshape);
+            end
+            if GRONT ==  1 || GRONT ==  3
+                voxwaterfall(ii, 1000*t, y_out_all);   % draws only the new samples
+            end
+        end
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % Generate Mouth signal
@@ -455,11 +375,11 @@ if n_samples > 0
         minareamm(ii)        = minarea*1e6;
         rvocmm(ii)           = pi*Infold.rvoc^2*1e6;
         ys0(ii)              = Infold.ptg;
-        sum_uccm(ii)         = PARFOLD.var.flow*1e6;
+        sum_uccm(ii)         = PARFOLD.var.flow*1e6; %#ok<SAGROW> as the vectors above
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % Graphic output of intermediate signals
-        if GRON
+        if GRON && voxdrawdue(ii)   % every 5th sample (#77)
             time    = [1:ii]/Fs*1000;
             Vektor1 = [minareamm; rvocmm; out_y; glotnoise_vek; sum_uccm];
             Vektor2 = [out_vf_voc_vek; out_vf_trach_vek; pin_gl_ac_vek; ys0];
@@ -467,22 +387,13 @@ if n_samples > 0
             if (voxfigflag('Sound pressure during calculation',1) ==  1)&(ii>1)   %
                 set(0,'CurrentFigure',Hndl.infofigure)
                 yaxe = Hndl.infofig.yaxe;
-                sig1 = Hndl.infofig.sig1;
-                sig2 = Hndl.infofig.sig2;
-                for ii = 1:size(sig1,1)
-                    set(sig1(ii),'XData',time, 'YData',Vektor1(ii,:));
-                end;
-                for ii = 1:size(sig2,1)
-                    set(sig2(ii),'XData',time, 'YData',Vektor2(ii,:));
-                end;
-                set(yaxe(1),'XLim', [max(time)-10 max(time)]);
-                set(yaxe(2),'XLim', [max(time)-10 max(time)]);
+                voxsignals({Hndl.infofig.sig1, Hndl.infofig.sig2}, yaxe, time, {Vektor1, Vektor2}, 10);
                 ylimit1 = get(yaxe(1),'YLim');
                 ylimit2 = get(yaxe(2),'YLim');
                 yinc1   = (ylimit1(2)-ylimit1(1))/5;
                 yinc2   = (ylimit2(2)-ylimit2(1))/5;
-                set(yaxe(1),'YTick',[ylimit1(1):yinc1:ylimit1(2)])
-                set(yaxe(2),'YTick',[ylimit2(1):yinc2:ylimit2(2)])
+                voxsetchanged(yaxe(1),'YTick',[ylimit1(1):yinc1:ylimit1(2)])
+                voxsetchanged(yaxe(2),'YTick',[ylimit2(1):yinc2:ylimit2(2)])
 %                 if time > 0.03
 %                     display('hallo')
 %                 end
@@ -527,7 +438,58 @@ if n_samples > 0
     end; % end combicalc main loop
 
     disp('loop end');
-    
+    % signals: all samples, so that earlier parts can be shown afterwards
+    if GRON && exist('yaxe', 'var') && all(ishghandle(yaxe)) && numel(out_y) > 1
+        voxsignals({Hndl.infofig.sig1, Hndl.infofig.sig2}, yaxe, (1:numel(out_y))/Fs*1000, ...
+            {[minareamm; rvocmm; out_y; glotnoise_vek; sum_uccm], ...
+            [out_vf_voc_vek; out_vf_trach_vek; pin_gl_ac_vek; ys0]}, 10, true);
+        ylimit1 = get(yaxe(1),'YLim');
+        ylimit2 = get(yaxe(2),'YLim');
+        yinc1   = (ylimit1(2)-ylimit1(1))/5;
+        yinc2   = (ylimit2(2)-ylimit2(1))/5;
+        set(yaxe(1),'YTick',ylimit1(1):yinc1:ylimit1(2))
+        set(yaxe(2),'YTick',ylimit2(1):yinc2:ylimit2(2))
+    end
+    if exist('y_out_all', 'var')
+        ncalc = min(numel(out_y), size(y_out_all,2));   % less than n_samples after Break
+        y_out_all = y_out_all(:,1:ncalc);
+        data.out.t        = t(1:ncalc);   % stairs: were those of an earlier Tract Calc
+        data.out.segments = 1:size(y_out_all,1);
+        data.out.h        = y_out_all;
+        data.out.shape    = tractshape;   % at the end of the calculation (#87)
+        if GRONT ==  1 || GRONT ==  3
+            voxwaterfall('end', 1000*data.out.t, y_out_all);
+        end
+    end
+
+    % control file: pressure, tension, positions and area function back to
+    % the values before the calculation; the values used are kept with the
+    % result (data.control)
+    if ~isempty(controlname)
+        voxcontrolapply('restore', ctrlstate);
+        if ~isempty(ctrlstate.mouthidx)
+            data.radius = ctrlstate.radius;
+        end
+        nused = numel(out_y);
+        data.control = struct('file', controlname, 'names', {ctrlstate.names}, ...
+            'values', ctrlstate.values(1:nused, :));
+    elseif isfield(data, 'control')
+        data = rmfield(data, 'control');   % of a loaded controlled result
+    end
+    % batch mode: active stress, subglottal pressure and tract radii back to
+    % the values before the run; they kept the last modulated values, and
+    % every further run started from there (#74)
+    if BATCH && exist('batchbase', 'var')
+        Infold.tvakt = batchbase.tvakt;
+        Infold.ptg   = batchbase.ptg;
+        data.radius  = batchbase.radius;
+        batchdata = get(Hndl.figureNumber, 'UserData');
+        batchdata.radius = batchbase.radius;
+        set(Hndl.figureNumber, 'UserData', batchdata);
+        vox('refreshptg', 'strsli');
+        vox('refreshtvakt', 'strsli');
+    end
+
     if ishghandle(Hndl.mainwaitfigure)   % vox('break') may have closed it already
         close(Hndl.mainwaitfigure)
     end
@@ -563,6 +525,7 @@ if n_samples > 0
        ef_duration    = get(handles.durationslider,  'Value')*100; % get value of duration in percent of f0
        if ef_force>0 && ef_duration>0
            areafilename   = ['externalforce_glottalarea_' sprintf('%g', ef_force*100) 'mN_'  sprintf('%g', ef_duration) 'percent.csv'];
+           areafilename   = voxoutdir(areafilename);   % into out/ (#29)
            writematrix(Infold.completeareafunction, areafilename);   % csvwrite is not recommended
            disp(['wrote area function into file: ' areafilename]);
        end
@@ -581,29 +544,16 @@ if n_samples > 0
         data.Infold                      = Infold;
         data.Tmax                         = max(time);
         combi_filename(combi_filename ==  ' ') = []; % get rid of extra blanks in filename
-        if PARA
-            %         if findstr(filename,'FE') > 0 & filename ~=  0
-            %             suffix = ['fem',num2str(i)];
-            %         else
-            %             suffix = ['para',num2str(i)];
-            %         end;
-            %         data.suffix = suffix;
-            %       combi_filename = [combi_filename data.suffix];
-            if ischar(filename) && contains(filename,'FE')
-                combi_filename(5) = 'c';
-                combi_filename(6) = 'F';
-                combi_filename(14) = '_';
-                combi_filename(15:17) = filename(3:5);
-            else
-                combi_filename(5) = 'B';
-            end;
-        end
+        % (Para named its results out_B... and FE results out_cF..._<nnn>;
+        % since #74 a control file adds its name, see voxcombiname, and the
+        % parameter mode saves every profile's result as para_<file>_<n>)
         data.filename                   = combi_filename;
-        save(combi_filename, 'data');
-        if ~PARA
-            SD_NAMES(4,:) = [combi_filename '  '];
-        end
+        save(voxoutdir(combi_filename), 'data');   % vox('input') loads it from out/ (#29)
+        SD_NAMES(4,:) = sprintf('%-15.15s', combi_filename);   % 15 characters (longer with a control file)
         set(Hndl.INPUT, 'value', 4);
+        % vox('break') sets CALC to 0; vox('input') would then clear the signal
+        % window (GRON) as for a loaded result (#77)
+        CALC = 1; %#ok<NASGU> global, read by vox('input')
         vox('input');
     end;
 else

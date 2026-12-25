@@ -1,23 +1,22 @@
 %writecontforc writes the contact forc of each vocalis folds in seperate matics
 %considering vocalis, mucosa, x-direction and z-Direction
-%Here are also the matrics time and massaxis computed, which are used for
+%Here are also the matrics timeA and massaxis computed, which are used for
 %displaying 3D grafics in displaycontforc.m
 
 
-for s = 1:MAXM
-       fcxv_left(n, s) = fcxv(1, s); %fcxv_left is a (nxMAXM) matric with the contforc values for vocalis, left side and x-direction. The n for the rows comes from siggi
-       fcxm_left(n, s) = fcxm(1, s);
-       
-       fcxv_right(n, s) = fcxv(2, s);
-       fcxm_right(n, s) = fcxm(2, s);
-       
-       fczv_left(n, s) = fczv(1, s);
-       fczm_left(n, s) = fczm(1, s);
-       
-       fczv_right(n, s) = fczv(2, s);
-       fczm_right(n, s) = fczm(2, s);
-       
-       time(n, s) = n/Fs;
-       timeA(n, s) = n/Fs;
-       massaxis(n, s)= s;
-    end
+% siggi creates the matrices in full length before the loop (#77); the n for
+% the rows comes from siggi (n = 1 in combi mode)
+fcxv_left(n,1:MAXM)  = fcxv(1,1:MAXM); %fcxv_left is a (nxMAXM) matric with the contforc values for vocalis, left side and x-direction.
+fcxm_left(n,1:MAXM)  = fcxm(1,1:MAXM);
+
+fcxv_right(n,1:MAXM) = fcxv(2,1:MAXM);
+fcxm_right(n,1:MAXM) = fcxm(2,1:MAXM);
+
+fczv_left(n,1:MAXM)  = fczv(1,1:MAXM);
+fczm_left(n,1:MAXM)  = fczm(1,1:MAXM);
+
+fczv_right(n,1:MAXM) = fczv(2,1:MAXM);
+fczm_right(n,1:MAXM) = fczm(2,1:MAXM);
+
+timeA(n,1:MAXM)      = n/Fs;
+massaxis(n,1:MAXM)   = 1:MAXM;

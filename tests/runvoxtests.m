@@ -4,12 +4,17 @@ function results = runvoxtests(varargin)
 %
 %   runvoxtests('Tests', {'regression','guisweep'}) runs only these tests:
 %      'codeanalyzer'  Code Analyzer messages of the changed files vs. baseline
-%      'regression'    fold, tract (stairs), combi (stairs) bit-identical with baseline
+%      'regression'    fold, tract (stairs), combi (stairs) bit-identical with baseline,
+%                      with several settings (see voxtest_regression)
 %      'guisweep'      callbacks of all controls of the main window; no new errors
 %      'tubes'         tube model against a frequency-domain reference, stability
 %
 %   runvoxtests('Baseline', 'origin/main') compares with another git ref;
 %   runvoxtests('Baseline', '') skips the comparisons.
+%
+%   runvoxtests('Tests', {'regression'}, 'Groups', {'shapes'}) runs only some
+%   groups of the regression runs (see voxtest_regression); several such
+%   calls can run at the same time.
 %
 %   results = runvoxtests(...) returns a struct array with the fields
 %   name, passed, summary and log (path of the log file).
@@ -34,6 +39,7 @@ p = inputParser;
 addParameter(p, 'Tests', {'codeanalyzer', 'regression', 'guisweep', 'tubes'});
 addParameter(p, 'Baseline', 'main');
 addParameter(p, 'WorkDir', '');
+addParameter(p, 'Groups', {'basic', 'registers', 'shapes', 'graphics', 'coupling', 'tractsteps'});
 parse(p, varargin{:});
 opt = p.Results;
 tests = cellstr(opt.Tests);
@@ -70,7 +76,7 @@ for k = 1:numel(tests)
             [ok, summary] = voxtest_codeanalyzer(src, base, files);
             logfile = '';
         case 'regression'
-            [ok, summary, logfile] = regression(testsdir, src, base, work);
+            [ok, summary, logfile] = regression(testsdir, src, base, work, cellstr(opt.Groups));
         case 'guisweep'
             [ok, summary, logfile] = guisweep(testsdir, src, base, work);
         otherwise   % tests of the change itself: voxtest_<name>(voxdir)
@@ -97,12 +103,13 @@ end
 end
 
 % -------------------------------------------------------------------------
-function [ok, summary, logfile] = regression(testsdir, src, base, work)
+function [ok, summary, logfile] = regression(testsdir, src, base, work, groups)
 % fixed runs on the change and on the baseline, then a bitwise comparison
 logfile = fullfile(work, 'regression.log');
 new = fullfile(work, 'regression_new.mat');
-[ok, out] = runhidden(testsdir, sprintf('voxtest_regression(%s, %s)', ...
-    q(copyvox(src, fullfile(work, 'regression_new'))), q(new)), logfile);
+glist = strjoin(cellfun(@q, groups, 'UniformOutput', false), ', ');
+[ok, out] = runhidden(testsdir, sprintf('voxtest_regression(%s, %s, {%s})', ...
+    q(copyvox(src, fullfile(work, 'regression_new'))), q(new), glist), logfile);
 if ~ok
     summary = ['runs failed: ' resultline(out)];
     return
@@ -112,8 +119,8 @@ if isempty(base)
     return
 end
 old = fullfile(work, 'regression_base.mat');
-[okb, outb] = runhidden(testsdir, sprintf('voxtest_regression(%s, %s)', ...
-    q(copyvox(base, fullfile(work, 'regression_base'))), q(old)), [logfile(1:end-4) '_base.log']);
+[okb, outb] = runhidden(testsdir, sprintf('voxtest_regression(%s, %s, {%s})', ...
+    q(copyvox(base, fullfile(work, 'regression_base'))), q(old), glist), [logfile(1:end-4) '_base.log']);
 if ~okb
     ok = false;
     summary = ['baseline runs failed: ' resultline(outb)];
@@ -122,9 +129,13 @@ end
 A = load(old); B = load(new);
 diffs = {};
 for f = fieldnames(A.R)'
+    if ~isfield(B.R, f{1})
+        diffs{end+1} = [f{1} ' (missing)']; %#ok<AGROW>
+        continue
+    end
     a = A.R.(f{1}); b = B.R.(f{1});
-    if ~isequal(a, b)
-        diffs{end+1} = f{1}; %#ok<AGROW>
+    if ~isequaln(a, b)   % isequaln: NaN at the same place is no difference
+        diffs{end+1} = sprintf('%s (%s)', f{1}, strjoin(differentfields(a, b), ', ')); %#ok<AGROW>
     end
 end
 ok = isempty(diffs);
@@ -132,6 +143,20 @@ if ok
     summary = sprintf('%s bit-identical with the baseline', strjoin(fieldnames(A.R)', ', '));
 else
     summary = sprintf('DIFFERENT from the baseline: %s', strjoin(diffs, ', '));
+end
+end
+
+function names = differentfields(a, b)
+% names of the fields that differ, also in structs inside a and b
+names = {};
+for f = union(fieldnames(a), fieldnames(b))'
+    if ~isfield(a, f{1}) || ~isfield(b, f{1})
+        names{end+1} = [f{1} ' missing']; %#ok<AGROW>
+    elseif isstruct(a.(f{1})) && isstruct(b.(f{1})) && isscalar(a.(f{1})) && isscalar(b.(f{1}))
+        names = [names, strcat(f{1}, '.', differentfields(a.(f{1}), b.(f{1})))]; %#ok<AGROW>
+    elseif ~isequaln(a.(f{1}), b.(f{1}))
+        names{end+1} = f{1}; %#ok<AGROW>
+    end
 end
 end
 
@@ -175,7 +200,9 @@ if ispc
 else
     hide = '-nodisplay';
 end
-cmd = sprintf('"%s" %s -batch "addpath(%s); %s"', exe, hide, q(testsdir), call);
+% explicit exit: without it hidden processes that had shown the surfaces of a
+% fold result did not end on R2026a (Windows)
+cmd = sprintf('"%s" %s -batch "addpath(%s); %s; exit(0)"', exe, hide, q(testsdir), call);
 [status, out] = system(cmd);
 fid = fopen(logfile, 'w');
 if fid > 0

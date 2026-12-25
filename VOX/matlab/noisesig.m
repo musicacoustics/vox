@@ -74,22 +74,6 @@ end
 
 
 sizevortices = size(vortices,2);
-if GRON & (voxfigflag('Vortex generation',1) == 1) & (sizevortices>0)
-   set(0,'CurrentFigure',Hndl.noisefig)
-   set(Hndl.noisefig,'CurrentAxes',Hndl.noisefigplot)
-   cla;
-   hold on
-   x0 = -spacing*1000;
-   y0 = sqrt(glotarea/pi);
-   if size(spacing) == 1	% stairs
-      x = [0:length(radius)-1]*spacing*1000;
-      stairs([x0 x],  [y0; radius(1:length(x))]*1000)
-      stairs([x0 x], -[y0; radius(1:length(x))]*1000)
-   end;
-   axis([-5 30 -5 5])
-   hold off
-end;
-
 % track existing vortices
 for vortex = 1:sizevortices   % vortex counter
 
@@ -145,51 +129,6 @@ for vortex = 1:sizevortices   % vortex counter
    % focus point position of mainflow streamlines
    anglefactor = 0.5*diameter	/(position - focuspoint);
 
-   if GRON
-      if voxfigflag('Vortex generation',1) == 1
-         set(0,'CurrentFigure',Hndl.noisefig)
-         set(Hndl.noisefig,'CurrentAxes',Hndl.noisefigplot)
-         if velocity == 0
-            lstyle = ':';
-         else
-            lstyle = '-';
-            %				text(position*1000,-3,num2str(vortex), ...
-            %					'HorizontalAlignment', 'center');
-         end
-         maxnoise = 0.1;
-         bgcolor  = 0.15;
-         vortexcolor = bgcolor+abs(newnoise/maxnoise);
-         if (abs(newnoise) > maxnoise)|(vortexcolor > 1)
-            lcolor = 1; % make sure that maxcolor = 1
-         else
-            lcolor = vortexcolor;
-         end
-         [~, isdark] = voxcolor('fg', Hndl.noisefigplot);
-         if isdark
-            lcolor = 1-lcolor;   % strong vortices bright on a dark background
-         end
-         hold on
-         line([position*1000 position*1000], ... % draw vortex
-            [-diameter*1000/2 diameter*1000/2], ...
-            'LineStyle', lstyle, ...
-            'Color', [1-lcolor, 1-lcolor, 1-lcolor]);
-         hold off
-      else	% create figure
-         if GRON
-            Scrsize   = get(0,'Screensize');
-            Scrwidth  = Scrsize(3);
-            Scrheight = Scrsize(4);
-            Hndl.noisefig = figure('visible','on','NumberTitle','off', ...
-               'Name','Vortex generation','Units','Pixels',...
-               'Position',[660 260 250 330]);
-            % (DoubleBuffer removed: no effect since R2014b graphics)
-            set(Hndl.noisefig,'MenuBar', 'none');
-            Hndl.noisefigplot = axes;
-            xlabel('Distance from glottis [mm]');
-            ylabel('Vocal tract section [mm]');
-         end
-      end
-   end % if GRON
    % write back parameters to vortices
    vortices(vortex).diameter 		= diameter;
    vortices(vortex).position 		= position;
@@ -197,6 +136,10 @@ for vortex = 1:sizevortices   % vortex counter
    vortices(vortex).velocity 		= velocity;
    vortices(vortex).anglefactor 	= anglefactor;
    vortices(vortex).ductarea 		= ductarea;
+end
+
+if GRON && sizevortices > 0 && voxdrawdue(ii, noisemovflag)   % every 5th sample (#77)
+   voxvortexplot(vortices, radius, spacing, glotarea);
 end
 
 

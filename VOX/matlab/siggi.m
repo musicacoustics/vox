@@ -36,11 +36,22 @@ if ALONE
 end
 
 % initialisation ------------------------------------------------------
-BRK = 0;
+if ALONE   % combicalc calls this for every sample: its Break was lost here (#89)
+    BRK = 0;
+end
 
 foldcons;
 
 iscombi = Infold.combicalc; % flag for combimode
+
+% Fold Calc: batch modulation and control file vary pressure and tension
+% over time (vox('foldcalc') passes them in Parfold.timecontrol, #74);
+% the values of the first step also hold for the initialisation, as in
+% combicalc
+foldcontrol = [];
+if ALONE && isstruct(Parfold) && isfield(Parfold, 'timecontrol')
+    foldcontrol = voxfoldcontrol('apply', Parfold.timecontrol, 1);
+end
 
 if Infold.k == 1        % first call: initialization
     params;
@@ -55,8 +66,7 @@ else
     z_1    = Parfold.var.masspos.z_oldpos;
     num_it = Parfold.const.num_it;
     T      = Parfold.const.timestep;
-
-    params;
+    % (params is called in the loop below, before its values are used)
 end
 
 % time initialisation ---------------------------------------------------
@@ -76,6 +86,28 @@ if ~ALONE
     Parfold.const.num_it = num_it;
 end
 
+% fold calc: matrices of writecontforc, writeimpulse and the phonovibrogram
+% in full length; growing by one row per sample took more and more time (#77)
+if ALONE
+    fullsize = zeros(num_it, MAXM);
+    fcxv_left = fullsize;        fcxm_left = fullsize;
+    fcxv_right = fullsize;       fcxm_right = fullsize;
+    fczv_left = fullsize;        fczm_left = fullsize;
+    fczv_right = fullsize;       fczm_right = fullsize;
+    timeA = fullsize;            massaxis = fullsize;
+    impulse_vx_left = fullsize;  impulse_mx_left = fullsize;
+    impulse_vx_right = fullsize; impulse_mx_right = fullsize;
+    impulse_vz_left = fullsize;  impulse_mz_left = fullsize;
+    impulse_vz_right = fullsize; impulse_mz_right = fullsize;
+    if GRONF && Infold.flags.PMON
+        VibroGramm = zeros(num_it, 2*MAXM);
+    end
+end
+ncalc = 0;   % number of calculated samples (less than num_it after Break)
+if ALONE
+    voxdrawdue('last', num_it);
+end
+
 % this loop is not used when called from combicalc. it has its own loop
 for n = 1 : 1 : num_it
 
@@ -85,9 +117,13 @@ for n = 1 : 1 : num_it
     end
 
     % dont know who breaks here....
-    if BRK == 1
+    if ALONE && BRK == 1   % combi: this sample is completed, combicalc stops then
         disp('stopping');
         break
+    end
+
+    if ~isempty(foldcontrol) && n > 1   % pressure and tension of this step (#74)
+        foldcontrol = voxfoldcontrol('apply', foldcontrol, n);
     end
 
     params;
@@ -148,8 +184,14 @@ for n = 1 : 1 : num_it
 
     % graphic stuff ----------------------------------------------------
     if GRONF && PMON
-        plotmass;
-        drawnow;
+        % phonovibrogram data of every sample; the masses are drawn for
+        % every 5th sample (#77), but always for the first and the last one
+        % and for every frame of a movie
+        VibroGramm(MassTimeStep,1:2*MAXM) = voxvibrorow(xv, xm, dv, dm, Infold, MAXM);
+        if voxdrawdue(Infold.k, MOV)
+            plotmass;
+            voxwaitbar('show');   % with the next update of the progress bar
+        end
         MassTimeStep = MassTimeStep+1;
     end;
     if ALONE
@@ -162,77 +204,20 @@ for n = 1 : 1 : num_it
         sum_uccm(n)   = sum_u*1e6;
         %=====================================================
         % Graphic output of intermediate signals
-        if GRON
+        if GRON && voxdrawdue(n)   % every 5th sample (#77)
             [isfig,figh]=voxfigflag('Sound pressure during calculation',1);
             if (isfig == 1)	% figure exists
                 set(0,'CurrentFigure', figh)
             end
-            time     = [1:n]/Fs*1000;
-            Vektor1  = [rvocmm;rtrachmm;minareamm];
-            Vektor2  = [y;ysub;ys0];
-            Vektor6  = [sum_uccm;gradient(sum_uccm)];
-            Vektor31 = [max(testfexv1,[],2)';max(testfexm1,[],2)';max(testfezv1,[],2)';max(testfezm1,[],2)'];
-            Vektor32 = [max(testfexv2,[],2)';max(testfexm2,[],2)';max(testfezv2,[],2)';max(testfezm2,[],2)'];
-            Vektor41 = [max(testfyxv1,[],2)';max(testfyxm1,[],2)';max(testfyzv1,[],2)';max(testfyzm1,[],2)'];
-            Vektor42 = [max(testfyxv2,[],2)';max(testfyxm2,[],2)';max(testfyzv2,[],2)';max(testfyzm2,[],2)'];
-            Vektor51 = [max(testfdxv1,[],2)';max(testfdxm1,[],2)';max(testfdzv1,[],2)';max(testfdzm1,[],2)'];
-            Vektor52 = [max(testfdxv2,[],2)';max(testfdxm2,[],2)';max(testfdzv2,[],2)';max(testfdzm2,[],2)'];
+            foldsignals;   % vectors with the signals up to this sample
             if (isfig == 1)&(n>1)	% figure exists and >1 sample plotted
-                yaxe11 = Hndl.infofig.yaxe11;
-                yaxe12 = Hndl.infofig.yaxe12;
-                yaxe13 = Hndl.infofig.yaxe13;
-                yaxe21 = Hndl.infofig.yaxe21;
-                yaxe22 = Hndl.infofig.yaxe22;
-                yaxe31 = Hndl.infofig.yaxe31;
-                yaxe32 = Hndl.infofig.yaxe32;
-                yaxe41 = Hndl.infofig.yaxe41;
-                yaxe42 = Hndl.infofig.yaxe42;
-                sig1   = Hndl.infofig.sig1;
-                sig2   = Hndl.infofig.sig2;
-                sig6   = Hndl.infofig.sig6;
-                sig31  = Hndl.infofig.sig31;
-                sig41  = Hndl.infofig.sig41;
-                sig51  = Hndl.infofig.sig51;
-                sig32  = Hndl.infofig.sig32;
-                sig42  = Hndl.infofig.sig42;
-                sig52  = Hndl.infofig.sig52;
-
-                for ii = 1:size(sig1,1)
-                    set(sig1(ii),'XData',time, 'YData',Vektor1(ii,:));
-                end;
-                for ii = 1:size(sig2,1)
-                    set(sig2(ii),'XData',time, 'YData',Vektor2(ii,:));
-                end;
-                for ii = 1:size(sig6,1)
-                    set(sig6(ii),'XData',time, 'YData',Vektor6(ii,:));
-                end;
-                for ii = 1:size(sig31,1)
-                    set(sig31(ii),'XData',time, 'YData',Vektor31(ii,:));
-                end;
-                for ii = 1:size(sig32,1)
-                    set(sig32(ii),'XData',time, 'YData',Vektor32(ii,:));
-                end;
-                for ii = 1:size(sig41,1)
-                    set(sig41(ii),'XData',time, 'YData',Vektor41(ii,:));
-                end;
-                for ii = 1:size(sig42,1)
-                    set(sig42(ii),'XData',time, 'YData',Vektor42(ii,:));
-                end;
-                for ii = 1:size(sig51,1)
-                    set(sig51(ii),'XData',time, 'YData',Vektor51(ii,:));
-                end;
-                for ii = 1:size(sig52,1)
-                    set(sig52(ii),'XData',time, 'YData',Vektor52(ii,:));
-                end;
-                set(yaxe11,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe12,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe13,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe21,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe22,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe31,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe32,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe41,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe42,'XLim', [max(time)-xlim max(time)]);
+                infof = Hndl.infofig;
+                foldcurves  = {infof.sig1, infof.sig2, infof.sig6, infof.sig31, infof.sig32, ...
+                    infof.sig41, infof.sig42, infof.sig51, infof.sig52};
+                foldaxes    = [infof.yaxe11 infof.yaxe12 infof.yaxe13 infof.yaxe21 infof.yaxe22 ...
+                    infof.yaxe31 infof.yaxe32 infof.yaxe41 infof.yaxe42];
+                foldvectors = {Vektor1, Vektor2, Vektor6, Vektor31, Vektor32, Vektor41, Vektor42, Vektor51, Vektor52};
+                voxsignals(foldcurves, foldaxes, time, foldvectors, xlim);
 
             else	% initialize output
                 if (isfig == 1)&(n==1)
@@ -377,6 +362,8 @@ for n = 1 : 1 : num_it
     end
 
 
+    ncalc = n;
+
     % waitbar step -----------------------------------------------------
     if ALONE
         try
@@ -391,6 +378,29 @@ if ALONE
   end
 end
 
+% signals: all samples, so that earlier parts can be shown after the calculation
+if ALONE && GRON && exist('foldcurves', 'var') && all(ishghandle(foldaxes))
+    n = ncalc;
+    foldsignals;
+    voxsignals(foldcurves, foldaxes, time, ...
+        {Vektor1, Vektor2, Vektor6, Vektor31, Vektor32, Vektor41, Vektor42, Vektor51, Vektor52}, xlim, true);
+end
+
+% Break: only the calculated samples
+if ALONE && ncalc < num_it
+    fcxv_left = fcxv_left(1:ncalc,:);               fcxm_left = fcxm_left(1:ncalc,:);
+    fcxv_right = fcxv_right(1:ncalc,:);             fcxm_right = fcxm_right(1:ncalc,:);
+    fczv_left = fczv_left(1:ncalc,:);               fczm_left = fczm_left(1:ncalc,:);
+    fczv_right = fczv_right(1:ncalc,:);             fczm_right = fczm_right(1:ncalc,:);
+    timeA = timeA(1:ncalc,:);                       massaxis = massaxis(1:ncalc,:);
+    impulse_vx_left = impulse_vx_left(1:ncalc,:);   impulse_mx_left = impulse_mx_left(1:ncalc,:);
+    impulse_vx_right = impulse_vx_right(1:ncalc,:); impulse_mx_right = impulse_mx_right(1:ncalc,:);
+    impulse_vz_left = impulse_vz_left(1:ncalc,:);   impulse_mz_left = impulse_mz_left(1:ncalc,:);
+    impulse_vz_right = impulse_vz_right(1:ncalc,:); impulse_mz_right = impulse_mz_right(1:ncalc,:);
+end
+if ALONE && exist('VibroGramm', 'var')
+    VibroGramm = VibroGramm(1:MassTimeStep-1,:);
+end
 
 time = timeA;%mo
 
@@ -458,7 +468,9 @@ if GRONF & MOV & ~iscombi & Hndl.movisgood > 0
     close(Hndl.mov);   % VideoWriter close returns nothing
 end
 
-% save area function for later, when external forces is active
+% save area function for later, when external forces is active (in combi mode
+% combicalc writes the file at the end)
+if ~iscombi
     guiname = 'external_forces_gui';        % name of gui
     [isda]  = voxfigflag(guiname, 1);
     if isda
@@ -469,10 +481,12 @@ end
        ef_duration    = get(handles.durationslider,  'Value')*100; % get value of duration in percent of f0
        if ef_force>0 && ef_duration>0
            areafilename   = ['externalforce_glottalarea_' sprintf('%g', ef_force*100) 'mN_'  sprintf('%g', ef_duration) 'percent.csv'];
+           areafilename   = voxoutdir(areafilename);   % into out/ (#29)
            writematrix(Infold.completeareafunction, areafilename);   % csvwrite is not recommended
            disp(['wrote area function into file: ' areafilename]);
        end
     end
+end
 
 % what is this for?
 if GRON & MOV && isfield(Hndl, 'foldmovfig') && ~isempty(Hndl.foldmovfig)   % empty: movie dialog cancelled
