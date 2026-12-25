@@ -320,9 +320,6 @@ if n_samples > 0
                     out_vf_voc, PARNOISE, glotarea, radimproutine);
                 Infold.pin_gl_ac = pin_gl_ac;
                 y_out_all(:,ii) = PARCTIM.p_boundaries;   % tube ends, glottis to mouth (sizetubes+1)
-                if (GRONT ==  1) | (GRONT ==  4)
-                    voxwaterfall(ii, 1000*t, y_out_all);   % draws only the new samples (#77)
-                end;
                 % p_out_mouth from ctim2: pressure at the mouth end (was
                 % y_out_all(sizetubes,ii), the left end of the last tube)
                 data.out.t        = t(1:ii);
@@ -334,6 +331,20 @@ if n_samples > 0
                 Infold.pin_gl_ac = pin_gl_ac;
             end
         end;
+
+        % pressures along the tract for the waterfall plot; stairs and import had
+        % none in combi (#77)
+        if ~isequal(SD_NAMES(2,7:8), 'fi')
+            if get(Hndl.TractCalcMode, 'Value') ~=  2
+                if ii ==  1
+                    y_out_all = zeros(numel(PARTRACT.p_all), n_samples);
+                end
+                y_out_all(:,ii) = PARTRACT.p_all;
+            end
+            if GRONT ==  1 || GRONT ==  3
+                voxwaterfall(ii, 1000*t, y_out_all);   % draws only the new samples
+            end
+        end
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % Generate Mouth signal
@@ -423,8 +434,15 @@ if n_samples > 0
         set(yaxe(1),'YTick',ylimit1(1):yinc1:ylimit1(2))
         set(yaxe(2),'YTick',ylimit2(1):yinc2:ylimit2(2))
     end
-    if exist('y_out_all', 'var') && (GRONT ==  1 || GRONT ==  4)
-        voxwaterfall('end', 1000*t(1:size(y_out_all,2)), y_out_all);
+    if exist('y_out_all', 'var')
+        ncalc = min(numel(out_y), size(y_out_all,2));   % less than n_samples after Break
+        y_out_all = y_out_all(:,1:ncalc);
+        data.out.t        = t(1:ncalc);   % stairs: were those of an earlier Tract Calc
+        data.out.segments = 1:size(y_out_all,1);
+        data.out.h        = y_out_all;
+        if GRONT ==  1 || GRONT ==  3
+            voxwaterfall('end', 1000*data.out.t, y_out_all);
+        end
     end
 
     % control file: pressure, tension, positions and area function back to

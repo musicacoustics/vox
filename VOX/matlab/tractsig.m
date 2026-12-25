@@ -141,6 +141,9 @@ ppR(1) = ppl2(2); % modified to match voctract (D)!	% should be erased
 % pressure reflected to glottis
 %p_out_glottis = ppR(1);
 
+% pressure per cylinder as in voctract, and at the mouth (waterfall in combi, #77)
+PARTRACT.p_all = [pmr2(1,:) + ppl2(2:lastj), p_out_mouth];
+
 % timeshift of outgoing waves (older values of ppl2 are not used)
 pmr2(2,1:numcyl) = pmr2(1,1:numcyl);
 zmR(2,lastj)     = zmR(1,lastj);
