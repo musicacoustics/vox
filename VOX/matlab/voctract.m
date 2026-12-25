@@ -139,7 +139,7 @@ pmr2.junction(1).time(1)=dirac;
 Hndl.voctractwaitbar = voxwaitbar(0,'Calculating impulse response...');
 
 BRK = 0;
-voxwaterfall('start', loop, 1000*loop*dt, inf, ' after an impulse of 1 Pa (94 dB SPL) at the glottis');
+voxwaterfall('start', loop, 1000*loop*dt, inf, true);
 % full length, cut after Break (they grew with every sample, #77)
 t          = zeros(1, loop);
 h_calc_out = zeros(1, loop);

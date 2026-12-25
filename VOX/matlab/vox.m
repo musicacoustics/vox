@@ -934,15 +934,13 @@ switch action
     case 'gront'   % 0: no graphics, 1: waterfall, 2: pressure vs tractlength
         GRONT = get(Hndl.gront,'value')-1;
         data  = get(Hndl.figureNumber, 'UserData');
-        if GRONT ==  1
-            % show the waterfall of the last tract result; without one (none yet, or
-            % a calculation is running) it is drawn during the next tract calculation
-            if isfield(data, 'out') && all(isfield(data.out, {'t', 'segments', 'h'}))
+        if (GRONT ==  1 || GRONT ==  3) && ~CALC
+            % show the waterfall of the last tract result in the window that the
+            % next tract calculation uses as well (there were two windows, #77);
+            % without a result it is opened by the calculation
+            if isfield(data, 'out') && isfield(data.out, 'h')
                 try
-                    Hndl.tractGrontFig = figure('Name', 'Waterfall',...
-                        'Units', 'Normalized',...
-                        'Position', [0.51 0.5 0.48 0.48]);
-                    waterfall(data.out.t, data.out.segments, data.out.h);
+                    voxwaterfall('result', data);
                 catch err
                     warning('Waterfall plot not possible: %s', err.message);
                 end
@@ -951,8 +949,8 @@ switch action
             end
         elseif GRONT ==  2 % nothing?
         elseif GRONT ==  0 % close graphics window
-            if isfield(Hndl, 'tractGrontFig') && ishghandle(Hndl.tractGrontFig)
-                close(Hndl.tractGrontFig);
+            if isfield(Hndl, 'voctractfig') && ishghandle(Hndl.voctractfig)
+                close(Hndl.voctractfig);
             end
         end
 

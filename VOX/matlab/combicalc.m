@@ -413,15 +413,15 @@ if n_samples > 0
     disp('loop end');
     % signals: all samples, so that earlier parts can be shown afterwards
     if GRON && exist('yaxe', 'var') && all(ishghandle(yaxe)) && numel(out_y) > 1
-        voxsignals({Hndl.infofig.sig1, Hndl.infofig.sig2}, yaxe, [1:numel(out_y)]/Fs*1000, ...
+        voxsignals({Hndl.infofig.sig1, Hndl.infofig.sig2}, yaxe, (1:numel(out_y))/Fs*1000, ...
             {[minareamm; rvocmm; out_y; glotnoise_vek; sum_uccm], ...
             [out_vf_voc_vek; out_vf_trach_vek; pin_gl_ac_vek; ys0]}, 10, true);
         ylimit1 = get(yaxe(1),'YLim');
         ylimit2 = get(yaxe(2),'YLim');
         yinc1   = (ylimit1(2)-ylimit1(1))/5;
         yinc2   = (ylimit2(2)-ylimit2(1))/5;
-        set(yaxe(1),'YTick',[ylimit1(1):yinc1:ylimit1(2)])
-        set(yaxe(2),'YTick',[ylimit2(1):yinc2:ylimit2(2)])
+        set(yaxe(1),'YTick',ylimit1(1):yinc1:ylimit1(2))
+        set(yaxe(2),'YTick',ylimit2(1):yinc2:ylimit2(2))
     end
     if exist('y_out_all', 'var') && (GRONT ==  1 || GRONT ==  4)
         voxwaterfall('end', 1000*t(1:size(y_out_all,2)), y_out_all);
