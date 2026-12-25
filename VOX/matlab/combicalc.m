@@ -534,6 +534,9 @@ if n_samples > 0
         save(voxoutdir(combi_filename), 'data');   % vox('input') loads it from out/ (#29)
         SD_NAMES(4,:) = sprintf('%-15.15s', combi_filename);   % 15 characters (longer with a control file)
         set(Hndl.INPUT, 'value', 4);
+        % vox('break') sets CALC to 0; vox('input') would then clear the signal
+        % window (GRON) as for a loaded result (#77)
+        CALC = 1;
         vox('input');
     end;
 else
