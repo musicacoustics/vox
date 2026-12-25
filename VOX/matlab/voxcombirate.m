@@ -9,7 +9,7 @@ function [rate, steps] = voxcombirate(vowel, Fs)
 %
 %   See also combicalc, tractsig, areadata.
 
-if vowel < 11
+if vowel < 11 || vowel == 22
     tractrate = 88200;
 elseif vowel < 15
     tractrate = 67803;

@@ -214,6 +214,20 @@ switch vowel
       % cy: cylinder with constant diameter = 10 mm
       area=pi*ones(1,10); spacing = .01;
 
+   case 22
+      % yy: Swedish long vowel "y" as in "ny": ESTIMATED in December 2026,
+      % not measured (#82, docs/tract-resonances.md). /ii/ (case 1) with
+      % narrower lips, 8 mm longer, fitted to the mean formants of 24 male
+      % speakers (Fant, Henningsson, Stalhammar, STL-QPSR 4/1969): F2 2060,
+      % F3 2675, F4 3310 Hz; the stairs model gives 221, 2060, 2672, 3333 Hz.
+      % Other shapes give the same formants.
+      area=[0.436,0.288,0.266,0.210,0.394,0.300,1.593,2.322,2.216,2.298,...
+         3.439,4.273,4.672,5.762,6.123,5.684,5.221,4.267,3.406,3.165,...
+         2.747,2.377,1.705,1.463,1.276,1.038,0.646,0.406,0.383,0.142,...
+         0.116,0.181,0.275,0.255,0.388,0.275,0.343,0.608,1.458,1.876,...
+         1.121,0.670,0.670,0.670]; % data in cm^2
+      spacing = 0.396825e-2;				% distance between sample points [m]
+
 end; % of case
 
 radius = sqrt(area/pi)/100; % convert to m
