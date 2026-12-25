@@ -64,8 +64,7 @@ else
     z_1    = Parfold.var.masspos.z_oldpos;
     num_it = Parfold.const.num_it;
     T      = Parfold.const.timestep;
-
-    params;
+    % (params is called in the loop below, before its values are used)
 end
 
 % time initialisation ---------------------------------------------------
