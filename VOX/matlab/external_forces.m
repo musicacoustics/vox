@@ -7,8 +7,9 @@
 calledFromGui      = ~exist('sum_amin', 'var');
 radio              = get(Hndl.extforce, 'Value');  % is radio button on main vox gui on?
 guiname            = 'external_forces_gui';        % name of this gui
-% find out if gui is open
-[isda] = voxfigflag(guiname, 1);
+% find out if gui is open (handle instead of voxfigflag, which searches all
+% windows: this runs at every sample, #77)
+isda = isfield(Hndl, 'efgui') && isscalar(Hndl.efgui) && ishghandle(Hndl.efgui);
 
 % gui stuff
 if radio == 1 && isda == 0
@@ -48,10 +49,8 @@ elseif radio == 0 && isda == 1
     close(Hndl.efgui);
     Hndl.extforcesgui = -1;
     sum_amin = 0;
-else
-    try
-        handles = guihandles(Hndl.efgui);
-    end
+elseif isda
+    handles = guihandles(Hndl.efgui);
 end
 
 if calledFromGui

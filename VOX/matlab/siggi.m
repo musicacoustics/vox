@@ -514,7 +514,9 @@ if GRONF & MOV & ~iscombi & Hndl.movisgood > 0
     close(Hndl.mov);   % VideoWriter close returns nothing
 end
 
-% save area function for later, when external forces is active
+% save area function for later, when external forces is active (in combi mode
+% combicalc writes the file at the end)
+if ~iscombi
     guiname = 'external_forces_gui';        % name of gui
     [isda]  = voxfigflag(guiname, 1);
     if isda
@@ -530,6 +532,7 @@ end
            disp(['wrote area function into file: ' areafilename]);
        end
     end
+end
 
 % what is this for?
 if GRON & MOV && isfield(Hndl, 'foldmovfig') && ~isempty(Hndl.foldmovfig)   % empty: movie dialog cancelled
