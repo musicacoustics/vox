@@ -228,6 +228,33 @@ switch vowel
          1.121,0.670,0.670,0.670]; % data in cm^2
       spacing = 0.396825e-2;				% distance between sample points [m]
 
+   case 23
+      % yy: Swedish "y" as in "ny", MRI of one man (#86): C. Ericsdotter,
+      % Articulatory-Acoustic Relationships in Swedish Vowel Sounds, thesis,
+      % Stockholm University 2005, appendix E5, areas perpendicular to the
+      % midline ("CE"), geometric mean of the two tokens DM30y and DM41y,
+      % resampled from 14 sections to the spacing of VOX, not fitted.
+      % Stairs model 194, 2098, 2636 Hz; the same man spoke 222, 2089, 2483 Hz.
+      area=[0.880,0.880,0.880,0.880,0.886,3.531,3.556,3.358,3.344,3.541,...
+         6.243,6.279,6.279,6.279,6.652,6.647,3.260,3.188,3.342,3.362,...
+         3.362,2.434,2.053,2.053,0.783,0.627,0.627,0.333,0.275,0.275,...
+         0.293,0.323,0.323,0.326,0.380,0.380,0.380,0.363,0.219,0.219,...
+         0.219,0.953,1.162,1.162,1.162,1.162]; % data in cm^2
+      spacing = 0.396825e-2;				% distance between sample points [m]
+
+   case 24
+      % yy: Swedish "y" as in "hy", X-ray of one man (#86): G. Fant, Swedish
+      % vowels and a new three-parameter model, TMH-QPSR 42(1), 2001, 43-49,
+      % read from the curve in figure 4 (+-0.15 cm^2), resampled from 0.5 cm
+      % to the spacing of VOX. Fant notes the unusually large lip opening.
+      % Stairs model 238, 1888, 2758 Hz; Fant calculated 275, 1800, 2665 Hz.
+      area=[1.520,1.237,1.117,1.151,1.460,5.617,6.010,6.000,6.003,6.020,...
+         6.392,6.769,7.193,7.605,7.730,7.747,7.750,7.750,7.756,7.880,...
+         8.077,7.888,7.649,7.560,6.450,5.694,4.811,3.860,2.860,1.549,...
+         1.282,0.986,0.760,0.760,0.778,0.780,0.784,0.780,0.700,0.683,...
+         0.731,0.917,1.340,1.550,1.978,3.104,4.370,4.370]; % data in cm^2
+      spacing = 0.396825e-2;				% distance between sample points [m]
+
 end; % of case
 
 radius = sqrt(area/pi)/100; % convert to m

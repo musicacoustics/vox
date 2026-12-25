@@ -84,8 +84,32 @@ Henningsson, U. Stålhammar: Formant frequencies of Swedish vowels, STL-QPSR
 
 F1 was not fitted closely: the walls of the model are rigid, which lowers a
 low first formant. Many shapes give the same formants; lip openings from 0.4
-to 0.9 cm² with 4 to 12 mm longer lips fit equally well. Replace the data when
-a measured area function is available.
+to 0.9 cm² with 4 to 12 mm longer lips fit equally well.
+
+## Vowel /yy/ from published measurements
+
+Two more entries of the vowel menu hold measured shapes (#86). Nothing was
+fitted; the published sections were only resampled to the spacing of the other
+vowels (3.97 mm, mean of the logarithm of the area).
+
+| Menu | Source | Length | Constriction | Lips |
+|---|---|---|---|---|
+| /yy/ (ny, MRI), 23 | C. Ericsdotter: Articulatory-Acoustic Relationships in Swedish Vowel Sounds, thesis, Stockholm University 2005, appendix E5: one man, areas perpendicular to the midline ("CE"), geometric mean of the tokens DM30y and DM41y | 18.3 cm | 0.22 cm² | 1.16 cm² |
+| /yy/ (ny, X-ray), 24 | G. Fant: Swedish vowels and a new three-parameter model, TMH-QPSR 42(1), 2001, 43-49: one man, read from the curve in figure 4, ±0.15 cm² | 19.0 cm | 0.68 cm² | 4.37 cm² |
+
+| | F1 | F2 | F3 |
+|---|---|---|---|
+| MRI, stairs model | 194 | 2098 | 2636 Hz |
+| the same man, spoken (mean of both tokens) | 222 | 2089 | 2483 Hz |
+| X-ray, stairs model | 238 | 1888 | 2758 Hz |
+| X-ray, calculated by Fant (read from figure 2) | 275 | 1800 | 2665 Hz |
+| the same man, spoken (read from figure 2) | 300 | 1870 | 2360 Hz |
+
+F1 is too low because the walls of the model are rigid. The areas of the MRI
+data perpendicular to the midline are calculated by the author from measured
+distances with equations fitted to the measured areas of the same speaker; the
+tube of 2 cm above the glottis has a fixed area (0.88 cm²). Fant writes that
+the lip opening of the X-ray picture is unusually large.
 
 ## Calculation
 

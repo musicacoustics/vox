@@ -37,12 +37,12 @@ check('as cylinders: same length of the tract, volume and mass of the neck', num
     isequal(r2(1:28), radius(1:28)) && abs(H2.volume/H.volume - 1) < 1e-9 ...
     && abs(H2.area/H2.length*H.length/H.area - 1) < 1e-9);
 found = true;
-for v = 1:22
+for v = 1:24
     [r, s] = areadata(v);
     h = voxhelmholtz('fit', r, s);
     found = found && h.volume > 0 && h.area > 0 && h.back >= 1 && abs((h.back*s + h.cavity + h.length)/(numel(r)*s) - 1) < 1e-9;
 end
-check('all 22 vowels: back part, cavity and neck give the length of the tract', found);
+check('all 24 vowels: back part, cavity and neck give the length of the tract', found);
 
 % 2) resonator at the end of the tract
 f = (100:2:4000)';
