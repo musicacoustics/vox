@@ -59,7 +59,8 @@ load dialogs start there. Results of older VOX versions that are still next to
 1. Choose the operation mode in the **Input** menu (upper right): Folds, Tract,
    VF*VT or Combi. VOX shows a result of this mode that was calculated before, if
    there is one. It also sets **Duration of signal** (upper left) to the default
-   of the mode: 200 ms for Folds and Combi, 20 ms for Tract. Loading files and
+   of the mode: 200 ms for Folds and Combi, 20 ms for Tract
+   (50 ms with tubes, which also get at most 10 segments). Loading files and
    changing the configuration (checkboxes, register, vowel) keep the duration.
 2. Set the parameters and start the calculation:
    - Folds: **Calc** in the vocal fold panel

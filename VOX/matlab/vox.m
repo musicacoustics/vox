@@ -100,7 +100,7 @@ switch action
         vowel       = 3;      % default start vowel 3:/_a/, 8:/aa/
         filevalue   = 1;
         filename    = [];
-        MAXSEGMENTS = 2;% default number of tube segments
+        MAXSEGMENTS = voxmaxsegments;% default number of tube segments, 10 (was 2, #97)
         MAXDEVLIMIT = 0;% default number of tube segments
         iniinput    = 1;   % default input file 1: fold, 2: tract, 3: conv., 4: combi
         SD_NAMES    = [
@@ -633,6 +633,9 @@ switch action
                     'MenuBar', 'none', ...
                     'Position',[0 0 0.4 0.4]);
                 %        'MenuBar', 'none', 'Position',[Scrwidth-420530 634 420 360]);
+                if get(Hndl.TractCalcMode,'value') ==  2
+                    vox('tubedefaults');
+                end
                 areas3;   % initialize figure
 
                 % set pos of window
@@ -751,7 +754,28 @@ switch action
         if (value ~=  2)&(value ~=  3)&(value ~=  4) % input = tract, convoluted or combi?
             set(Hndl.INPUT, 'value', 2);                  % set to tract
         end;
+        if get(Hndl.TractCalcMode,'value') ==  2   % tubes
+            vox('tubedefaults');
+        elseif get(Hndl.TractCalcMode,'value') ==  1 && get(Hndl.INPUT,'value') ==  2
+            TMAX = voxduration(2);
+            vox('refreshDuration','strsli');
+        end
         vox('input');
+
+
+        % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
+        % Proposal for the next calculation with tubes: number of segments
+        % and, for Tract Calc, duration (#97). Used when Tubes is chosen and
+        % when the tract editor is opened; values typed afterwards apply.
+    case 'tubedefaults'
+        MAXSEGMENTS = voxmaxsegments;
+        data = get(Hndl.figureNumber, 'UserData');
+        data.properties.maxsegments = MAXSEGMENTS;
+        set(Hndl.figureNumber, 'UserData', data);
+        if get(Hndl.INPUT,'value') ==  2
+            TMAX = voxduration(2, true);
+            vox('refreshDuration','strsli');
+        end
 
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
@@ -995,7 +1019,7 @@ switch action
         % Load buttons), which load the matching result but keep the
         % Duration field.
     case 'inputselect'
-        ms = voxduration(get(Hndl.INPUT, 'Value'));
+        ms = voxduration(get(Hndl.INPUT, 'Value'), get(Hndl.TractCalcMode, 'Value') == 2);
         if ~isempty(ms) && ~PARA && ~IMPORT
             TMAX = ms;
             vox('refreshDuration','strsli');
@@ -1469,6 +1493,13 @@ switch action
                 title('nothing recorded yet - press REC');
             end
         end;
+
+        % A loaded result does not change the number of tube segments of the
+        % next calculation, just as it does not change the Duration field
+        % (results before #97 would bring back 2 segments)
+        loaded = get(Hndl.figureNumber, 'UserData');
+        loaded.properties.maxsegments = MAXSEGMENTS;
+        set(Hndl.figureNumber, 'UserData', loaded);
 
         Fs = get(Hndl.Fs, 'value');
         set(Hndl.figureNumber,'pointer','arrow');

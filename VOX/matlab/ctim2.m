@@ -59,7 +59,7 @@ if nargin < 3
    xi 		 = 0.135;	% damping constant
 end;
 if nargin < 2
-   tmax = 20;
+   tmax = 50;
 end;
 
 if ii < 2	% initialization of tubes etc.
