@@ -39,7 +39,7 @@ p = inputParser;
 addParameter(p, 'Tests', {'codeanalyzer', 'regression', 'guisweep', 'tubes'});
 addParameter(p, 'Baseline', 'main');
 addParameter(p, 'WorkDir', '');
-addParameter(p, 'Groups', {'basic', 'shapes', 'graphics', 'coupling'});
+addParameter(p, 'Groups', {'basic', 'registers', 'shapes', 'graphics', 'coupling'});
 parse(p, varargin{:});
 opt = p.Results;
 tests = cellstr(opt.Tests);

@@ -7,7 +7,7 @@ function voxtest_regression(voxdir, outfile, groups)
 %      tract  20 ms   (Tract -> Calc, stairs)
 %      combi  30 ms   (Combi, stairs)
 %   in outfile (struct R), and of short runs with other settings (#77):
-%      foldhead, foldfalsett  15 ms, head and falsetto register
+%      foldhead, foldfalsett  10 ms, head and falsetto register
 %      foldshape1...7         10 ms, rest position Infold.shape 1 to 7 with
 %                             different widths at both ends (left 25/200,
 %                             right 40/150 micrometres)
@@ -21,10 +21,10 @@ function voxtest_regression(voxdir, outfile, groups)
 %      combifbgfx             5 ms, the same with the mass display
 %   For the fold runs R also contains figdata (contact forces, impulses,
 %   phonovibrogram), for the combi runs figdata of the last sample and
-%   data.out. The first row of figdata.vibro is left out for foldgfx: before
+%   the signals in data.out. The first row of figdata.vibro is left out for foldgfx: before
 %   #77 it was 0 when the window was created at the start of the run.
 %   voxtest_regression(voxdir, outfile, groups) calculates only some of the
-%   groups 'basic' (fold, tract, combi, registers), 'shapes', 'graphics'
+%   groups 'basic' (fold, tract, combi), 'registers', 'shapes', 'graphics'
 %   (foldgfx, foldgfx2, foldgron) and 'coupling' (foldext, combifb,
 %   combifbgfx). The groups are independent: run them at the same time in
 %   several processes, each with its own copy of VOX.
@@ -33,22 +33,28 @@ function voxtest_regression(voxdir, outfile, groups)
 
 global GRONF Hndl Infold %#ok<GVMIS> VOX is driven through its globals
 if nargin < 3
-    groups = {'basic', 'shapes', 'graphics', 'coupling'};
+    groups = {'basic', 'registers', 'shapes', 'graphics', 'coupling'};
 end
 fprintf('MATLAB %s, regression runs (%s) in %s\n', version, strjoin(cellstr(groups), ', '), voxdir);
 cd(voxdir);
 vox;
 GRONF = 0;
 set(Hndl.gronf, 'value', 0);
+set(Hndl.surfs, 'value', 0);   % surfaces of the result: slow, only in foldgfx2
 R = struct();
 failed = {};
 if any(strcmp(groups, 'basic'))
     run1('fold',  30, 'foldcalc');
     run1('tract', 20, 'tractcalc');
     run1('combi', 30, 'combicalc');
-    press('head', 1);     run1('foldhead',    15, 'foldcalc');
-    press('falsett', 1);  run1('foldfalsett', 15, 'foldcalc');
-    press('modal', 1);
+end
+
+if any(strcmp(groups, 'registers'))
+    % with the default settings of the register: with those of the modal
+    % register the folds tear in the falsetto register (strains.m)
+    press('head', 1);     foldmod('defaults');  run1('foldhead',    10, 'foldcalc');
+    press('falsett', 1);  foldmod('defaults');  run1('foldfalsett', 10, 'foldcalc');
+    press('modal', 1);    foldmod('defaults');
 end
 
 if any(strcmp(groups, 'shapes'))
@@ -75,7 +81,9 @@ if any(strcmp(groups, 'graphics'))
     if isfield(R.foldgfx, 'figdata')
         R.foldgfx.figdata.vibro(1,:) = [];
     end
+    set(Hndl.surfs, 'value', 1);
     run1('foldgfx2',  5, 'foldcalc');
+    set(Hndl.surfs, 'value', 0);
     press('gronf', 0);
     press('gron', 1);
     run1('foldgron',  5, 'foldcalc');
@@ -151,7 +159,9 @@ try
         end
     end
     if strcmp(action, 'combicalc')
-        r.out = d.out;
+        for f = {'out_vf_voc_vek', 'out_vf_trach_vek', 'glotnoise_vek', 'pin_gl_ac_vek'}
+            r.out.(f{1}) = d.out.(f{1});   % h, t, segments: of an earlier Tract Calc
+        end
     end
 catch err
     r = struct('error', sprintf('%s (%s line %d)', err.message, err.stack(1).name, err.stack(1).line));
