@@ -108,10 +108,16 @@ switch action
 
       if get(Hndl.INPUT,'Value') == 4
          popupStr = char('stairs','tubes','import');
-         popmode = 3;
       else
          popupStr = char('stairs','tubes');
-         popmode = 2;
+      end
+      % model of the main window (was always 'tubes', in Combi 'import': the
+      % shape was then not drawn again after a change, #82)
+      popmode = get(Hndl.TractCalcMode,'Value');
+      if popmode == 4 && size(popupStr,1) == 3
+         popmode = 3;    % import
+      elseif popmode > 2
+         popmode = 1;
       end
 
       Hndl.TractMod.Mode = uicontrol('Style','popup',...
@@ -206,6 +212,14 @@ switch action
          'Enable','on',...
          'Callback','areas3(''defaults'')',...
          'String','defaults');
+
+      uicontrol('Style','togglebutton',...
+         'Units','normalized',...
+         'Position',[.76 .935 .19 .055],...
+         'Tag','resonances',...
+         'TooltipString','Transfer function, lip opening, search for the strongest resonance',...
+         'Callback','voxtractvary(''toggle'')',...
+         'String','Resonances');
 
       set(linehandle,'ButtonDownfcn','areas3(''down'');');
       set(linehandle,'UserData',data.radius);
@@ -829,3 +843,7 @@ switch action
       set(Hndl.figureNumber, 'UserData',data);
       close(Hndl.ModTractFig);
 end;
+
+if ~any(strcmp(action, {'down', 'tubecalc', 'done'}))
+   voxtractvary('update');   % transfer function and lips, if shown (#82)
+end
