@@ -5,10 +5,12 @@ function voxtest_waterfall(voxdir)
 %      calculation the part on the right contains every sample since the last
 %      compression, the part on the left everything before it, each
 %      normalized to its own maximum; line between them, axes with the
-%      levels, colour = level; new window if it has been closed
-%   2. Tract Calc with stairs and with tubes, Combi with tubes: same result
+%      pressures, colour = level; new window if it has been closed
+%   2. Tract Calc and Combi, each with stairs and with tubes: same result
 %      with and without the plot; the plot after the calculation shows all
 %      samples (also after Break) and takes less than 2 s
+%   3. only one window: the last result and the next calculation use the same
+%      one, "no graphs" closes it
 %   Run it hidden (see runvoxtests).
 
 global TMAX Hndl GRONT %#ok<GVMIS> VOX is driven through its globals
@@ -62,11 +64,12 @@ scale = max(abs(part(:)))/max(abs(right(:)));
 check(sprintf('right: samples %d to %d, maximum at %.2f of the height', first, last, max(abs(right(:)))), ...
     last > n - 20 && max(abs(right(:) - part(:)/scale)) < 1e-12 && max(abs(right(:))) > 0.9 && max(abs(right(:))) <= 1);
 
-axisright = findobj(Hndl.voctractfig, 'Tag', 'levelright');
+axisright = findobj(Hndl.voctractfig, 'Tag', 'pressureright');
 spl = @(p) 20*log10(abs(p)/20e-6);
-labels = str2double([get(ax, 'ZTickLabel')'; get(axisright, 'YTickLabel')']);
-check(sprintf('axes: left %.1f, right %.1f dB SPL, colours up to %.1f dB SPL', labels(1, 2), labels(2, 2), max(clim(ax))), ...
-    all(abs(labels(1, :) - spl(max(abs(y(:))))) < 0.06) && all(abs(labels(2, :) - spl(scale)) < 0.06) ...
+labels = [sscanf(char(get(ax, 'ZTickLabel')), '%f'), sscanf(char(get(axisright, 'YTickLabel')), '%f Pa')];
+check(sprintf('axes: upper end left %.3g Pa, right %.3g Pa, colours up to %.1f dB SPL', labels, max(clim(ax))), ...
+    isequal(get(ax, 'ZTick'), 1) && isequal(get(axisright, 'YTick'), 1) ...
+    && all(abs(labels./[max(abs(y(:))), scale] - 1) < 0.006) ...
     && norm(clim(ax) - (spl(max(abs(y(:)))) + [-60 0])) < 1e-9);
 L = get(p(left), 'CData');  L = L(1:end-1, :);
 check('left: colour = level of the largest pressure so far or before', all(max(L, [], 1)' - ...
@@ -81,10 +84,27 @@ set(Hndl.surfs, 'value', 0);
 compare('Tract Calc, stairs', 1, 'tractcalc');
 compare('Tract Calc, tubes', 2, 'tractcalc');
 compare('Combi, tubes', 2, 'combicalc');
+compare('Combi, stairs', 1, 'combicalc');
+
+% 3. one window: with the last result (still from Break), then calculation
+set(Hndl.gront, 'value', 1);
+vox('gront');
+check('no graphs: no window', isempty(waterfallwindows));
+set(Hndl.gront, 'value', 2);
+vox('gront');
+before = waterfallwindows;
+d = get(Hndl.figureNumber, 'UserData');
+checkend('switched on with the last result', (1:size(d.out.h, 2))*1000/d.Fs, d.out.h);
+TMAX = 5;
+set(Hndl.DurationStr, 'string', '5');
+vox('refreshDuration', 'strsli');
+evalc('vox(''tractcalc'')');
+check('one window for the last result and the next calculation', ...
+    isscalar(before) && isequal(before, waterfallwindows));
 
 vox('closevox');
 if nfail == 0
-    fprintf('RESULT PASS waterfall: normalized parts, axes and colours in dB SPL, same results, final plot, Break\n');
+    fprintf('RESULT PASS waterfall: normalized parts, axes in Pa, colours in dB SPL, same results, final plot, Break, one window\n');
 else
     fprintf('RESULT FAIL %d checks failed\n', nfail);
     exit(1);
@@ -97,6 +117,8 @@ end
         on  = calculate(1, 10, action, false);
         check(sprintf('%s: %d samples, same result with and without waterfall', label, numel(on.y)), ...
             isequaln(on.y, off.y) && isequaln(on.out.h, off.out.h));
+        check(sprintf('%s: pressures of this calculation, last row = signal at the mouth', label), ...
+            isequal(on.out.h(end, :), reshape(on.y, 1, [])));
         inms = 1 + 999*(mode == 1 || strcmp(action, 'combicalc'));   % out.t in s
         checkend(label, inms*on.out.t, on.out.h);
         on = calculate(1, 2000, action, true);
@@ -131,17 +153,24 @@ end
         zz = get(q, 'ZData');  xx = get(q, 'XData');
         n1 = min(size(yy, 2), ceil(size(yy, 2)/ceil(size(yy, 2)/2000)));
         ok = isscalar(q) && isequal(size(zz), [n1 + 1, size(yy, 1)]) ...
-            && isempty(findobj(Hndl.voctractfig, 'Tag', 'levelright')) ...
+            && isempty(findobj(Hndl.voctractfig, 'Tag', 'pressureright')) ...
             && isempty(findobj(Hndl.voctractfigplot, 'Type', 'line'));
         ok = ok && max(abs(max(abs(zz), [], 1)' - max(abs(yy), [], 2)/max(abs(yy(:))))) < 1e-12 ...
             && max(xlim(Hndl.voctractfigplot)) >= max(xx(:, 1));
         if ok && n1 == size(yy, 2)
             ok = max(max(abs(zz(1:end-1, :)' - yy/max(abs(yy(:)))))) < 1e-12;
         end
+        drawnow;   % pending pictures do not count
         q = tic;
         voxwaterfall('end', tt, yy);
         drawnow;
-        check(sprintf('%s: final plot of %d samples, drawn in %.1f s', label, numel(tt), toc(q)), ok && toc(q) < 2);
+        q = toc(q);
+        check(sprintf('%s: final plot of %d samples, drawn in %.1f s', label, numel(tt), q), ok && q < 2);
+    end
+
+    function h = waterfallwindows
+        h = findall(0, 'Type', 'figure');
+        h = h(contains(get(h, {'Name'}), {'Waterfall', 'Wave propagation'}));
     end
 
     function check(label, ok)
