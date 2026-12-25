@@ -42,7 +42,7 @@ function fout = voxwaitbar(x, whichbar, varargin)
 % last update, at least 40 ms and at most 0.2 s (as in voxdrawdue).
 persistent lastfig tlast wait   % last bar, time since it was shown, pause [s]
 if nargin == 1 && x < 1 && ~isempty(lastfig) && ishghandle(lastfig) && toc(tlast) < wait
-    if nargout==1,
+    if nargout==1
         fout = lastfig;
     end
     return
