@@ -5,8 +5,9 @@ function out = voxhelmholtz(action, varargin)
 %      H.back     last cylinder of the tract behind the mouth cavity
 %      H.cavity   length of the cavity [m]
 %      H.volume   volume of the cavity [m^3]
-%      H.length   length of the neck [m]: the last 1 cm (lips)
-%      H.area     area of the neck [m^2] with the acoustic mass of the lips
+%      H.length   length of the lips [m] (neck of the resonator): the last 1 cm
+%      H.area     equivalent vocal tract area at the lips [m^2]: a tube of
+%                 this area and length has the acoustic mass of the lips
 %   The cavity begins in front of the tongue constriction (smallest area
 %   more than 3 cm above the glottis), where the area exceeds the geometric
 %   mean of the constriction and the largest area in front of it.
