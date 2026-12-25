@@ -102,6 +102,9 @@ if ALONE
     end
 end
 ncalc = 0;   % number of calculated samples (less than num_it after Break)
+if ALONE
+    voxdrawdue('last', num_it);
+end
 
 % this loop is not used when called from combicalc. it has its own loop
 for n = 1 : 1 : num_it
@@ -181,12 +184,11 @@ for n = 1 : 1 : num_it
     if GRONF && PMON
         % phonovibrogram data of every sample; the masses are drawn for
         % every 5th sample (#77), but always for the first and the last one
-        % (in combi mode combicalc asks for it with voxdrawdue('reset')) and
-        % for every frame of a movie
+        % and for every frame of a movie
         VibroGramm(MassTimeStep,1:2*MAXM) = voxvibrorow(xv, xm, dv, dm, Infold, MAXM);
-        if voxdrawdue(Infold.k, MOV || (ALONE && n == num_it))
+        if voxdrawdue(Infold.k, MOV)
             plotmass;
-            drawnow;
+            voxwaitbar('show');   % with the next update of the progress bar
         end
         MassTimeStep = MassTimeStep+1;
     end;
@@ -200,77 +202,20 @@ for n = 1 : 1 : num_it
         sum_uccm(n)   = sum_u*1e6;
         %=====================================================
         % Graphic output of intermediate signals
-        if GRON
+        if GRON && voxdrawdue(n)   % every 5th sample (#77)
             [isfig,figh]=voxfigflag('Sound pressure during calculation',1);
             if (isfig == 1)	% figure exists
                 set(0,'CurrentFigure', figh)
             end
-            time     = [1:n]/Fs*1000;
-            Vektor1  = [rvocmm;rtrachmm;minareamm];
-            Vektor2  = [y;ysub;ys0];
-            Vektor6  = [sum_uccm;gradient(sum_uccm)];
-            Vektor31 = [max(testfexv1,[],2)';max(testfexm1,[],2)';max(testfezv1,[],2)';max(testfezm1,[],2)'];
-            Vektor32 = [max(testfexv2,[],2)';max(testfexm2,[],2)';max(testfezv2,[],2)';max(testfezm2,[],2)'];
-            Vektor41 = [max(testfyxv1,[],2)';max(testfyxm1,[],2)';max(testfyzv1,[],2)';max(testfyzm1,[],2)'];
-            Vektor42 = [max(testfyxv2,[],2)';max(testfyxm2,[],2)';max(testfyzv2,[],2)';max(testfyzm2,[],2)'];
-            Vektor51 = [max(testfdxv1,[],2)';max(testfdxm1,[],2)';max(testfdzv1,[],2)';max(testfdzm1,[],2)'];
-            Vektor52 = [max(testfdxv2,[],2)';max(testfdxm2,[],2)';max(testfdzv2,[],2)';max(testfdzm2,[],2)'];
+            foldsignals;   % vectors with the signals up to this sample
             if (isfig == 1)&(n>1)	% figure exists and >1 sample plotted
-                yaxe11 = Hndl.infofig.yaxe11;
-                yaxe12 = Hndl.infofig.yaxe12;
-                yaxe13 = Hndl.infofig.yaxe13;
-                yaxe21 = Hndl.infofig.yaxe21;
-                yaxe22 = Hndl.infofig.yaxe22;
-                yaxe31 = Hndl.infofig.yaxe31;
-                yaxe32 = Hndl.infofig.yaxe32;
-                yaxe41 = Hndl.infofig.yaxe41;
-                yaxe42 = Hndl.infofig.yaxe42;
-                sig1   = Hndl.infofig.sig1;
-                sig2   = Hndl.infofig.sig2;
-                sig6   = Hndl.infofig.sig6;
-                sig31  = Hndl.infofig.sig31;
-                sig41  = Hndl.infofig.sig41;
-                sig51  = Hndl.infofig.sig51;
-                sig32  = Hndl.infofig.sig32;
-                sig42  = Hndl.infofig.sig42;
-                sig52  = Hndl.infofig.sig52;
-
-                for ii = 1:size(sig1,1)
-                    set(sig1(ii),'XData',time, 'YData',Vektor1(ii,:));
-                end;
-                for ii = 1:size(sig2,1)
-                    set(sig2(ii),'XData',time, 'YData',Vektor2(ii,:));
-                end;
-                for ii = 1:size(sig6,1)
-                    set(sig6(ii),'XData',time, 'YData',Vektor6(ii,:));
-                end;
-                for ii = 1:size(sig31,1)
-                    set(sig31(ii),'XData',time, 'YData',Vektor31(ii,:));
-                end;
-                for ii = 1:size(sig32,1)
-                    set(sig32(ii),'XData',time, 'YData',Vektor32(ii,:));
-                end;
-                for ii = 1:size(sig41,1)
-                    set(sig41(ii),'XData',time, 'YData',Vektor41(ii,:));
-                end;
-                for ii = 1:size(sig42,1)
-                    set(sig42(ii),'XData',time, 'YData',Vektor42(ii,:));
-                end;
-                for ii = 1:size(sig51,1)
-                    set(sig51(ii),'XData',time, 'YData',Vektor51(ii,:));
-                end;
-                for ii = 1:size(sig52,1)
-                    set(sig52(ii),'XData',time, 'YData',Vektor52(ii,:));
-                end;
-                set(yaxe11,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe12,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe13,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe21,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe22,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe31,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe32,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe41,'XLim', [max(time)-xlim max(time)]);
-                set(yaxe42,'XLim', [max(time)-xlim max(time)]);
+                infof = Hndl.infofig;
+                foldcurves  = {infof.sig1, infof.sig2, infof.sig6, infof.sig31, infof.sig32, ...
+                    infof.sig41, infof.sig42, infof.sig51, infof.sig52};
+                foldaxes    = [infof.yaxe11 infof.yaxe12 infof.yaxe13 infof.yaxe21 infof.yaxe22 ...
+                    infof.yaxe31 infof.yaxe32 infof.yaxe41 infof.yaxe42];
+                foldvectors = {Vektor1, Vektor2, Vektor6, Vektor31, Vektor32, Vektor41, Vektor42, Vektor51, Vektor52};
+                voxsignals(foldcurves, foldaxes, time, foldvectors, xlim);
 
             else	% initialize output
                 if (isfig == 1)&(n==1)
@@ -429,6 +374,14 @@ if ALONE
   if ishghandle(h1)   % vox('break') may have closed it already
     close(h1)
   end
+end
+
+% signals: all samples, so that earlier parts can be shown after the calculation
+if ALONE && GRON && exist('foldcurves', 'var') && all(ishghandle(foldaxes))
+    n = ncalc;
+    foldsignals;
+    voxsignals(foldcurves, foldaxes, time, ...
+        {Vektor1, Vektor2, Vektor6, Vektor31, Vektor32, Vektor41, Vektor42, Vektor51, Vektor52}, xlim, true);
 end
 
 % Break: only the calculated samples
