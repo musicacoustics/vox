@@ -724,7 +724,11 @@ switch action
       % Maxsegments callback
    case 'maxsegments'
       data = get(Hndl.figureNumber, 'Userdata');
-      data.properties.maxsegments = str2num(get(gcbo,'String'));
+      value = str2double(get(findobj('Tag','maxsegments'),'String'));
+      if value >= 1   % otherwise the old value comes back
+         MAXSEGMENTS = floor(value);   % for all vowels until the next proposal (#97)
+         data.properties.maxsegments = MAXSEGMENTS;
+      end
       set(Hndl.figureNumber, 'Userdata',data);
       areas3('refresh');
 
@@ -798,10 +802,11 @@ switch action
       % Defaults Callback
    case 'defaults'
       data=get(Hndl.figureNumber, 'UserData');
+      MAXSEGMENTS = voxmaxsegments;
       datainit(MAXSEGMENTS,MAXDEVLIMIT, ...
          XI, Xi0, radimproutine);	% initialize data struct
       areas3('refresh');
-      ms = voxduration(get(Hndl.INPUT,'Value'));   % was TMAX = 10
+      ms = voxduration(get(Hndl.INPUT,'Value'), get(Hndl.TractCalcMode,'Value') == 2);   % was TMAX = 10
       if ~isempty(ms)
          TMAX = ms;
          vox('refreshDuration','strsli');

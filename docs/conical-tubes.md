@@ -261,8 +261,9 @@ stairs model.
   switched, VOX loads the last result file of that mode (with the damping
   stored there) or, without one, sets the default of the mode
   (`datainit`). The value in use is shown in the tract editor.
-- Default `MAXSEGMENTS = 2`: the tube model of a vowel consists of only two
-  cones unless more are set in the tract editor.
+- The tube model of a vowel consists of at most 10 cones unless another number
+  is set in the tract editor (`voxmaxsegments`; until #97 only two cones). The
+  default duration of Tract Calc with tubes is 50 ms (`voxduration`).
 - Noise sources (`PARNOISE`) are not fed into the tube model.
 
 ## References
