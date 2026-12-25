@@ -29,11 +29,13 @@ global Hndl %#ok<GVMIS> handles of all VOX windows
 % drawn, first          last sample drawn, first sample of the right part
 % goal, shown           end of the time axis: aim and shown
 % scale, pieces, label  right part: pressure of the height 1, patches, text
+% border, left          vertical line, text of the left part
 persistent w
 
 if strcmp(action, 'start')
     w = struct('ntotal', t, 'tend', y, 'limit', inf, 'drawn', 0, 'first', 1, ...
-        'goal', y/8, 'shown', y/8, 'scale', 0, 'pieces', [], 'label', []);
+        'goal', y/8, 'shown', y/8, 'scale', 0, 'pieces', [], 'label', [], ...
+        'border', [], 'left', []);
     if nargin > 3
         w.limit = maxstep;
     end
@@ -79,21 +81,24 @@ if w.drawn == 0   % empty axes (new, or with the plot of the last calculation)
     view(ax, 0, 85)
     w.shown = w.goal;
     set(ax, 'XLim', [0 w.shown]);
+    [w.label, w.border, w.left] = deal([]);
     w = newpart(w, ax, t, y, 1);
-elseif compress   % all samples so far: one patch, normalized to their maximum
+elseif compress   % all samples so far, normalized to their maximum
     delete(findobj(ax, 'Type', 'patch'));
-    delete(findobj(ax, 'Type', 'text'));
-    delete(findobj(ax, 'Type', 'line'));
     peak = max(max(abs(y(:, 1:w.drawn))));
-    piece(ax, t, y, unique(round(linspace(1, w.drawn, min(w.drawn, 600)))), peak);
-    maxtext(ax, t(1), y, sprintf('so far: max. %.3g', peak));
+    history(ax, t, y, w.drawn, peak);
     set(ax, 'ZTick', [-1 1], 'ZTickLabel', compose('%.3g', peak*[-1 1]));
-    bottomtop = get(ax, 'YLim');   % line in front of all curves
-    line(ax, t(w.drawn)*[1 1 1], bottomtop([1 1 2]), [-1 1 1], ...
-        'Color', get(ax, 'XColor'), 'LineWidth', 1.5);
+    if isempty(w.border)
+        w.left   = w.label;   % the text of the first part stays on the left
+        w.label  = [];
+        bottomtop = get(ax, 'YLim');   % line in front of all curves
+        w.border = line(ax, [0 0 0], bottomtop([1 1 2]), [-1 1 1], ...
+            'Color', get(ax, 'XColor'), 'LineWidth', 1.5);
+    end
+    set(w.left, 'String', sprintf('so far: max. %.3g', peak));
+    set(w.border, 'XData', t(w.drawn)*[1 1 1]);
     w = newpart(w, ax, t, y, w.drawn);
-end
-if w.shown < w.goal   % 8 steps for the factor 2
+elseif w.shown < w.goal   % 8 steps for the factor 2
     w.shown = min(w.goal, w.shown*2^(1/8));
     set(ax, 'XLim', [0 w.shown]);
 end
@@ -121,7 +126,13 @@ function w = newpart(w, ax, t, y, first)
 w.first  = first;
 w.scale  = 0;
 w.pieces = gobjects(1, 0);
-w.label  = maxtext(ax, t(first), y, '');
+position = [t(first), size(y, 1) + 1, 1];   % above the plot
+if isempty(w.label)
+    w.label = text(ax, position(1), position(2), position(3), '', ...
+        'VerticalAlignment', 'bottom', 'Clipping', 'off');
+else
+    set(w.label, 'Position', position);
+end
 end
 
 function rightaxis(ax, scale)
@@ -139,9 +150,29 @@ end
 set(h, 'YTickLabel', compose('%.3g', scale*[-1 1]));
 end
 
-function h = maxtext(ax, x, y, str)
-% text above the plot at the time x
-h = text(ax, x, size(y, 1) + 1, 1, str, 'VerticalAlignment', 'bottom', 'Clipping', 'off');
+function history(ax, t, y, n, peak)
+% Samples 1 to N of all curves; pressure PEAK has the height 1. At most 300
+% columns: each shows the largest pressure of its block of samples, so that
+% short impulses stay visible. Curtains of quadrilaterals and separate curves
+% are drawn three times faster than the polygons of PIECE with 300 corners.
+rows = size(y, 1);
+m    = ceil(n/300);
+cols = ceil(n/m);
+p    = reshape(y(:, min(n, 1:m*cols)), rows, m, cols);
+high = max(p, [], 2);
+low  = min(p, [], 2);
+high(-low > high) = low(-low > high);
+p    = reshape(high, rows, cols)'/max(peak, realmin);
+X    = reshape(t(1 + round((0:cols-1)*(n-1)/max(1, cols-1))), [], 1)*ones(1, rows);
+Y    = ones(cols, 1)*(1:rows);
+corner  = reshape(1:cols*rows, cols, rows);
+topleft = reshape(corner(1:end-1, :), [], 1);
+patch('Parent', ax, 'Vertices', [X(:) Y(:) p(:)-0.01; X(:) Y(:) -ones(cols*rows, 1)], ...
+    'Faces', [topleft, topleft+1, topleft+1+cols*rows, topleft+cols*rows], ...
+    'FaceColor', get(ax, 'Color'), 'EdgeColor', 'none');
+gap = nan(1, rows);
+patch('Parent', ax, 'XData', [X; gap], 'YData', [Y; gap], 'ZData', [p; gap], ...
+    'CData', [p; gap], 'FaceColor', 'none', 'EdgeColor', 'flat');
 end
 
 function h = piece(ax, t, y, k, scale)
