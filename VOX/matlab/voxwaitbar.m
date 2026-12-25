@@ -36,6 +36,17 @@ function fout = voxwaitbar(x, whichbar, varargin)
 %   Copyright 1984-2000 The MathWorks, Inc.
 %   $Revision: 1.21 $  $Date: 2000/08/04 15:36:26 $
 
+% An update is shown at most about 25 times per second: the time loops call
+% this at every sample, and drawnow took most of their time (#77). Callbacks
+% (Break, Quit) run in drawnow as well, so they wait 40 ms at most.
+persistent lastfig tlast   % last bar and time since it was shown
+if nargin == 1 && x < 1 && ~isempty(lastfig) && ishghandle(lastfig) && toc(tlast) < 0.04
+    if nargout==1,
+        fout = lastfig;
+    end
+    return
+end
+
 if nargin>=2
     if ischar(whichbar)
         type = 2; %we are initializing
@@ -233,6 +244,8 @@ switch type
         set(0, 'Units', oldRootUnits);
 end  % case
 drawnow;
+lastfig = f;
+tlast   = tic;
 
 if nargout==1,
     fout = f;
