@@ -155,14 +155,16 @@ else
 
 end
 
-testfyxv1(n,1:MAXM) = fyxv(1,:);
-testfyxv2(n,1:MAXM) = fyxv(2,:);
-testfyxm1(n,1:MAXM) = fyxm(1,:);
-testfyxm2(n,1:MAXM) = fyxm(2,:);
-testfyzv1(n,1:MAXM) = fyzv(1,:);
-testfyzv2(n,1:MAXM) = fyzv(2,:);
-testfyzm1(n,1:MAXM) = fyzm(1,:);
-testfyzm2(n,1:MAXM) = fyzm(2,:);
+if GRON   % only for the display in siggi; one more row per sample
+   testfyxv1(n,1:MAXM) = fyxv(1,:);
+   testfyxv2(n,1:MAXM) = fyxv(2,:);
+   testfyxm1(n,1:MAXM) = fyxm(1,:);
+   testfyxm2(n,1:MAXM) = fyxm(2,:);
+   testfyzv1(n,1:MAXM) = fyzv(1,:);
+   testfyzv2(n,1:MAXM) = fyzv(2,:);
+   testfyzm1(n,1:MAXM) = fyzm(1,:);
+   testfyzm2(n,1:MAXM) = fyzm(2,:);
+end
 
 % coupling force from spring k1 ----------------------------------------
 % TODO: is here a need for the spring stiffness vector?

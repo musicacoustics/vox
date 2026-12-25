@@ -6,6 +6,9 @@ function T = voxbenchmark(voxdir, which, outfile)
 %      fold200, fold400   Fold Calc 200 and 400 ms without mass display
 %      combi200           Combi (stairs) 200 ms without mass display
 %      tract20            Tract Calc (stairs) 20 ms
+%   T = voxbenchmark(voxdir, {'combi200'}) measures only some of these runs.
+%   Compare two versions with the same number of other processes running,
+%   best side by side: hidden figures also load the processor.
 %   T = voxbenchmark(voxdir, 'graphics') measures Fold Calc 20 ms with the
 %   mass display; run this one in a MATLAB with visible windows, hidden
 %   windows are drawn much faster.
@@ -24,7 +27,12 @@ if nargin < 2 || isempty(which)
 end
 old = cd(voxdir);
 back = onCleanup(@() cd(old));
-fprintf('MATLAB %s, %s in %s\n', version, which, voxdir);
+names = {};
+if iscell(which)    % some of the runs of 'times'
+    names = which;
+    which = 'times';
+end
+fprintf('MATLAB %s, %s in %s\n', version, strjoin([{which}, names]), voxdir);
 vox;
 T = struct();
 switch which
@@ -32,6 +40,9 @@ switch which
         graphics(0);
         runs = {'fold200', 200, 'foldcalc'; 'fold400', 400, 'foldcalc'; ...
             'combi200', 200, 'combicalc'; 'tract20', 20, 'tractcalc'};
+        if ~isempty(names)
+            runs = runs(ismember(runs(:,1), names), :);
+        end
     case 'graphics'
         graphics(1);
         runs = {'foldgfx20', 20, 'foldcalc'};

@@ -19,21 +19,24 @@ function voxtest_regression(voxdir, outfile, groups)
 %      foldext                20 ms with external force (window open)
 %      combifb                20 ms, feedback of folds and tract
 %      combifbgfx             5 ms, the same with the mass display
+%      tractsteps             1500 steps of tractsig alone: changing area
+%                             function and segment length, closed glottis,
+%                             noise
 %   For the fold runs R also contains figdata (contact forces, impulses,
 %   phonovibrogram), for the combi runs figdata of the last sample and
 %   the signals in data.out. The first row of figdata.vibro is left out for foldgfx: before
 %   #77 it was 0 when the window was created at the start of the run.
 %   voxtest_regression(voxdir, outfile, groups) calculates only some of the
 %   groups 'basic' (fold, tract, combi), 'registers', 'shapes', 'graphics'
-%   (foldgfx, foldgfx2, foldgron) and 'coupling' (foldext, combifb,
-%   combifbgfx). The groups are independent: run them at the same time in
+%   (foldgfx, foldgfx2, foldgron), 'coupling' (foldext, combifb,
+%   combifbgfx) and 'tractsteps'. The groups are independent: run them at the same time in
 %   several processes, each with its own copy of VOX.
 %   runvoxtests compares two such files bitwise.
 %   Run it hidden (see runvoxtests): VOX opens its windows.
 
 global GRONF Hndl Infold %#ok<GVMIS> VOX is driven through its globals
 if nargin < 3
-    groups = {'basic', 'registers', 'shapes', 'graphics', 'coupling'};
+    groups = {'basic', 'registers', 'shapes', 'graphics', 'coupling', 'tractsteps'};
 end
 fprintf('MATLAB %s, regression runs (%s) in %s\n', version, strjoin(cellstr(groups), ', '), voxdir);
 cd(voxdir);
@@ -111,6 +114,12 @@ if any(strcmp(groups, 'coupling'))
     press('gronf', 0);
 end
 
+if any(strcmp(groups, 'tractsteps'))
+    R.tractsteps = tractsteps(1500);
+    fprintf('%-13s %5d steps, %d not finite, max %.4g\n', 'tractsteps', numel(R.tractsteps.y), ...
+        sum(~isfinite(R.tractsteps.y)), max(abs(R.tractsteps.y)));
+end
+
 vox('closevox');
 save(outfile, 'R');
 if isempty(failed)
@@ -166,4 +175,30 @@ try
 catch err
     r = struct('error', sprintf('%s (%s line %d)', err.message, err.stack(1).name, err.stack(1).line));
 end
+end
+
+function r = tractsteps(nsteps)
+% tractsig alone with given input signals; the area function changes every
+% 200 steps, the segment length every 500 steps (as with the batch mode, a
+% control file or the editor)
+global Hndl %#ok<GVMIS>
+saved = get(Hndl.figureNumber, 'UserData');
+data = saved;
+n = numel(saved.radius);
+par = [];
+r = struct('y', zeros(1, nsteps), 'Fs', 88200, 'pin', zeros(1, nsteps));
+for k = 1:nsteps
+    if mod(k, 200) == 0
+        data.radius = saved.radius.*(1 + 0.2*reshape(sin(k + (1:n)), size(saved.radius)));
+    end
+    if mod(k, 500) == 0
+        data.spacing = saved.spacing*(1 + 0.02*sin(k));
+    end
+    set(Hndl.figureNumber, 'UserData', data);
+    noise = struct('out', 0.1*sin(k*(1:n)'));
+    area = max(0, 5e-6*sin(0.03*k));        % [m^2], closed for half of the time
+    source = 500*sin(0.05*k) + 100*sin(0.7*k);
+    [r.y(k), r.pin(k), par] = tractsig(k, par, area, source, noise);
+end
+set(Hndl.figureNumber, 'UserData', saved);
 end

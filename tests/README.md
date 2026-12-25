@@ -24,17 +24,20 @@ runvoxtests                                   % all tests, baseline: git branch 
 runvoxtests('Tests', {'regression'})          % only some tests
 runvoxtests('Baseline', 'origin/main')        % other git ref
 runvoxtests('Baseline', '')                   % no comparison
+runvoxtests('Tests', {'regression'}, 'Groups', {'shapes'})   % some groups of the regression runs
 r = runvoxtests;  [r.passed]                  % results as struct array
 ```
 
 VOX saves its results into its own folder (`VOX/matlab/out/`), so every test works on a copy of `VOX/matlab` in `tempdir/voxtests/<date_time>/`. The logs are kept there too.
+
+The tests are independent of each other. To save time, start several `runvoxtests` with different `Tests` (or `Groups`) at the same time, each with its own `WorkDir`; about three at once on a computer with 6 cores, because hidden figures also load the processor.
 
 ## Tests
 
 | test | checks | pass when |
 |---|---|---|
 | `codeanalyzer` | `checkcode` of the `.m` files in `VOX/matlab` that differ from the baseline (also uncommitted and new files) | no message ID occurs more often than on the baseline |
-| `regression` | fold 30 ms, tract (stairs) 20 ms, combi (stairs) 30 ms with the default settings, on the change and on the baseline (`voxtest_regression`) | `y`, `z`, `Fs` bit-identical |
+| `regression` | runs with the default settings: fold 30 ms, tract (stairs) 20 ms, combi (stairs) 30 ms; short runs (#77): head and falsetto register, rest positions 1 to 7 with different widths at both ends, mass display, display of the signals (GRON), external force, combi with feedback of folds and tract, 1500 steps of `tractsig` with a changing area function; on the change and on the baseline (`voxtest_regression`) | `y`, `z`, `Fs`, `figdata` (contact forces, impulses, phonovibrogram), glottal area and combi signals bit-identical |
 | `guisweep` | the callback of every control of the main window: popups with every entry, radio buttons on/off, push buttons, sliders, edits (`voxtest_guisweep`); file dialogs and message boxes are replaced by the stubs in `stubs/` (cancel); not: play, record | no error that does not also occur on the baseline |
 | `tubes` | conical tube model (`ctim2`, `coneprepare`, `conestep`, #64): passivity of 300 random tubes; accuracy of 100 ms impulse responses against a frequency-domain reference (exact lossless cones, lossy cylinders, lossy cones as a fine staircase; radiation 1 and 2 of the stairs model); 2 s without wall losses (4 geometries); 20 ms with losses (40 random geometries); combi interface over 1 s (`voxtest_tubes`) | scattering matrix norm ≤ 1, formants within 1 % (lossy cones 1.5 %), median level < 0.5 dB, energy does not grow, last 2 ms at least 20 dB below the maximum, periodic steady state, source and `pin_gl_ac` as `tractsig` |
 | `tubestairs` | GUI, vowel /a/, tubes through all points of the radius vector against stairs: tract without wall losses (200 ms) and with the default damping of each model (50 ms); tubes with the default of 2 cones; combi 30 ms with both (`voxtest_tubestairs`) | formants below 4 kHz within 4 %, levels within 3 dB without wall losses, combi peaks within a factor 2, `Infold.pin_gl_ac` set |
@@ -43,6 +46,9 @@ VOX saves its results into its own folder (`VOX/matlab/out/`), so every test wor
 | `control` | control files (#74): reading (column names, old FE file, broken files); Combi 30 ms with a constant file, with vibrato of pressure, tension and mouth opening, with `FE005…txt` and `adduction.txt`; mouth opening with tubes; checkbox *Control* and its list; Combi without control afterwards (`voxtest_control`) | constant file bit-identical, values per sample as interpolated from the file, result changes with a vibrato, pressure, tension, positions and area function back afterwards, FE time in s and mm → µm, clear errors, result without control bit-identical to the first |
 | `paramode` | parameter mode (#74): two profiles (vowel /a/; vowel /aa/ with pressure vibrato and 1100 Pa), *save settings*, *start*, a profile of an older version with `parametermode('run', file)`, *refresh*, *load* with a `.txt` (`voxtest_paramode`) | *save* calculates nothing and later Combicalcs add no profile; every `out/para_<file>_<n>.mat` bit-identical to a Combicalc of its settings; old profile runs; refresh sets vowel, control file and pressure |
 | `batch` | variation over time in Fold Calc and Combi (#74): batch window (periodic 50 Hz, 10 %, stress, pressure, tract) with Fold Calc 60 ms and Combi 30 ms, fold display (GRON), Fold Calc with a pressure vibrato file and a mouth file (`voxtest_batch`) | Fold Calc: pressure and tension vary within ±10 %, tract ignored with a message; Combi: pressure modulated; both: result changes, values back afterwards, second run bit-identical (no drift); control file followed, mouth ignored with a warning; without batch/control afterwards bit-identical to the first runs |
+| `break` | Break in Fold Calc (with and without mass display), Combi and Tract Calc, Quit in Fold Calc, called by a timer during a long calculation (#77, `voxtest_break`) | stopped within 1 s; result = beginning of a complete calculation, matrices in `figdata` with one row per calculated sample; no new result after Quit |
+
+Calculation times: `voxbenchmark(voxdir)` measures Fold Calc, Combi and Tract Calc, `voxbenchmark(voxdir, 'graphics')` Fold Calc with the mass display (in a MATLAB with visible windows), `voxbenchmark(voxdir, 'profile')` lists the functions with the largest self time. No pass/fail; compare two versions on the same computer.
 
 Further tests of a change: a function `voxtest_<name>(voxdir)` in this folder that prints `RESULT PASS ...` or `RESULT FAIL ...` as its last line and exits with `exit(1)` on failure; run it with `runvoxtests('Tests', {'<name>'})`.
 

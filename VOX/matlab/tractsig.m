@@ -26,83 +26,57 @@ function [p_out_mouth, pin_gl_ac, PARTRACT] = ...
 
 global c GRONT Hndl Xi0 radimproutine
 
+% The waves are row vectors since #77 (were nested structs such as
+% pmr2.junction(i).time(k)); index = junction, row = time (1: newest value):
+%   pmr2(1:2,i)  outgoing wave in cylinder i
+%   ppl2(i)      ingoing wave at junction i (2 to lastj)
+%   zmR(1:2,i)   state of the radiation at junction i (lastj)
+%   pmR, pmT, ppR, ppT   reflected and transmitted parts
+
+data = get(Hndl.figureNumber, 'UserData');
 if ~isstruct(PARTRACT)
-   [Bm, Bp, a32, Teta32, A32, rvoc, numcyl, lastj, lastp2,...
-      damp, pmr2, ppl2, pmR, pmT, ppR, ppT, zmR, ...
-      p_out_mouth, Rm] = initract;
-   PARTRACT.geom.Bm 			= Bm;
-   PARTRACT.geom.Bp 			= Bp;
-   PARTRACT.geom.a32 		= a32;
-   PARTRACT.geom.Teta32 	= Teta32;
-   PARTRACT.geom.A32 		= A32;
-   PARTRACT.geom.numcyl 	= numcyl;
-   PARTRACT.geom.lastj 	= lastj;
-   PARTRACT.geom.lastp2 	= lastp2;
-   PARTRACT.geom.rvoc 		= rvoc;
-   PARTRACT.geom.Rm 			= Rm;
-   PARTRACT.press.damp 	= damp;
-   PARTRACT.press.pmr2 	= pmr2;
-   PARTRACT.press.ppl2 	= ppl2;
-   PARTRACT.press.pmR 		= pmR;
-   PARTRACT.press.pmT 		= pmT;
-   PARTRACT.press.ppR 		= ppR;
-   PARTRACT.press.ppT 		= ppT;
-   PARTRACT.press.zmR 		= zmR;
-   vocarea = pi*(rvoc^2);
-   pmr2.junction(1).time(1) = out_vf_voc*2*glotarea/(vocarea+glotarea);
+   [Bm, Bp, a32, Teta32, A32, rvoc, numcyl, lastj, ~, damp, ...
+      ~, ~, ~, ~, ~, ~, ~, ~, Rm] = initract;   % ~: waves as structs, all zero
+   PARTRACT = struct();
+   PARTRACT.geom = struct('radius', data.radius, 'spacing', data.spacing, ...
+      'c', c, 'Xi0', Xi0, 'Bm', Bm, 'Bp', Bp, 'a32', a32, 'Teta32', Teta32, ...
+      'A32', A32, 'numcyl', numcyl, 'lastj', lastj, 'rvoc', rvoc, 'damp', damp);
+   PARTRACT.Rm = Rm;
+   pmr2 = zeros(2,numcyl);
+   ppl2 = zeros(1,lastj);
+   pmR  = zeros(1,lastj);
+   pmT  = zeros(1,numcyl);
+   ppR  = zeros(1,numcyl);
+   ppT  = zeros(1,numcyl);
+   zmR  = zeros(2,lastj);
 else
-   Bm 			= PARTRACT.geom.Bm;
-   Bp 			= PARTRACT.geom.Bp;
-   a32 		= PARTRACT.geom.a32;
-   Teta32 	= PARTRACT.geom.Teta32;
-   A32 		= PARTRACT.geom.A32;
-   numcyl 	= PARTRACT.geom.numcyl;
-   lastj 	= PARTRACT.geom.lastj;
-   lastp2	= PARTRACT.geom.lastp2;
-   rvoc 		= PARTRACT.geom.rvoc;
-   Rm			= PARTRACT.geom.Rm;
-   damp 		= PARTRACT.press.damp;
-   pmr2 		= PARTRACT.press.pmr2;
-   ppl2 		= PARTRACT.press.ppl2;
-   pmR 		= PARTRACT.press.pmR;
-   pmT 		= PARTRACT.press.pmT;
-   ppR 		= PARTRACT.press.ppR;
-   ppT 		= PARTRACT.press.ppT;
-   zmR 		= PARTRACT.press.zmR;
-   data=get(Hndl.figureNumber, 'UserData');
-   radius = data.radius;
-   dist = data.spacing;
-   numcyl=length(radius);		% number of cylinders constituting the VT model
-   lastj=numcyl+1;					% index of last junction (=output end)
-   c0 = c;							% sound speed in air [m/s], GLOBAL!
-   Fs = round(c0/dist);					% sampling frequency
-   dx=c0/Fs;							% path increment [m]
-   dt=1/Fs;							% time increment [s]
-   damp=1-Xi0;
-   nuem=zeros(1,numcyl-1);		% reflection coefficient
-   nuep=zeros(1,numcyl-1);		% refl. coeff. for backwards travelling waves
-   lcyld=ones(1,numcyl);
-   lcyl=lcyld*dist;
-   lsum=sum(lcyl);					% total length of vocal tract
-   n=round(lsum/dx);				% total number of samples
-   nspc=round(lcyl*n/lsum);		% number of samplepoints within each cylinder
-   rl=radius;
-   rr=rl;
-   for i=2:numcyl
-      Bm(i)=(rr(i-1)/rl(i))^2;	% Sout/Sin
+   geom = PARTRACT.geom;
+   if ~isequal(data.radius, geom.radius) || ~isequal(data.spacing, geom.spacing) ...
+         || ~isequal(c, geom.c) || ~isequal(Xi0, geom.Xi0)
+      % the area function changes during the calculation (batch mode,
+      % control file, import, editor): coefficients as in initract
+      PARTRACT.geom = tractgeometry(geom, data.radius, data.spacing, c, Xi0);
+      geom = PARTRACT.geom;
    end
-   Bm(1)=1;	% dummy value for division in next line
-   Bp=1./Bm;
-   a=-c0/(2*rr(numcyl));
-   a32=a;
-   b3=a;
-   Teta32=[exp(b3*dt)];			% matrix Teta for output end
-   TT21=((b3*dt-1)+exp(-b3*dt))/(dt*b3^2);	% 2nd row, 1st col.
-   TT22=(1-(1+b3*dt)*exp(-b3*dt))/(dt*b3^2);
-   TetaT32=[TT21 TT22];			% matrix	TetaTilde for output end
-   A32=Teta32*TetaT32;			% matrix A (1 row, 2 columns) for output end
-   rvoc = radius(1);
+   Bm 		= geom.Bm;
+   Bp 		= geom.Bp;
+   a32 		= geom.a32;
+   Teta32 	= geom.Teta32;
+   A32 		= geom.A32;
+   numcyl 	= geom.numcyl;
+   lastj 	= geom.lastj;
+   rvoc 	= geom.rvoc;
+   damp 	= geom.damp;
+   Rm 		= PARTRACT.Rm;
+   pmr2 	= PARTRACT.pmr2;
+   ppl2 	= PARTRACT.ppl2;
+   pmR 		= PARTRACT.pmR;
+   pmT 		= PARTRACT.pmT;
+   ppR 		= PARTRACT.ppR;
+   ppT 		= PARTRACT.ppT;
+   zmR 		= PARTRACT.zmR;
 end
+i = 2:numcyl;   % junctions between the cylinders
 vocarea = pi*(rvoc^2);
 Bglotm 	= glotarea/vocarea;    % area ratio at node glottis->VT (outgoing wave)
 if glotarea == 0
@@ -114,101 +88,78 @@ T1m 		= 2*glotarea/(vocarea+glotarea);
 
 % start of calculus routine----------------------------------------------------
 
-pmr2.junction(1).time(1) = ppR.junction(1).time(1) + out_vf_voc*T1m;
-%pmr2.junction(1).time(1) = out_vf_voc;
+pmr2(1,1) = ppR(1) + out_vf_voc*T1m;
+%pmr2(1,1) = out_vf_voc;
 
 % reflection and transmission of outgoing wave at input end (glottis)
-pmR.junction(1).time(1) = out_vf_voc*(Bglotm-1)/(Bglotm+1);
-pmT.junction(1).time(1) = pmR.junction(1).time(1) + out_vf_voc;
+pmR(1) = out_vf_voc*(Bglotm-1)/(Bglotm+1);
+pmT(1) = pmR(1) + out_vf_voc;
 
 % add noise
-pmT.junction(1).time(1) = pmT.junction(1).time(1) + PARNOISE.out(1);
+pmT(1) = pmT(1) + PARNOISE.out(1);
 
 % reflection and transmission of outgoing wave
-for i=2:numcyl
-   pmR.junction(i).time(1)=pmr2.junction(i-1).time(1)*...
-      (Bm(i)-1)/(Bm(i)+1);          % reflected part of pmr2
-   pmT.junction(i).time(1)=pmR.junction(i).time(1)+...
-      pmr2.junction(i-1).time(1);   % transmitted part of pmr2
+pmR(i) = pmr2(1,i-1).*(Bm(i)-1)./(Bm(i)+1);     % reflected part of pmr2
+pmT(i) = pmR(i) + pmr2(1,i-1);                  % transmitted part of pmr2
 
-   % add noise
-   pmT.junction(i).time(1)= pmT.junction(i).time(1) + PARNOISE.out(i);
-end
+% add noise
+pmT(i) = pmT(i) + reshape(PARNOISE.out(i), 1, []);
+
 % reflection of outgoing wave at output end; see Barjau ec.(8), p.1956
 % zmR = z(t+dt)
 % pmR = p_sub(F)(t+dt)
 if radimproutine == 1
-   zmR.junction(lastj).time(1) = ...
-      zmR.junction(lastj).time(2)*Teta32 ...
-      + A32(1)*pmr2.junction(numcyl).time(2) ...
-      + A32(2)*pmr2.junction(numcyl).time(1);
-   pmR.junction(lastj).time(1) = a32*zmR.junction(lastj).time(1);
+   zmR(1,lastj) = ...
+      zmR(2,lastj)*Teta32 ...
+      + A32(1)*pmr2(2,numcyl) ...
+      + A32(2)*pmr2(1,numcyl);
+   pmR(lastj) = a32*zmR(1,lastj);
 
-   p_out_mouth = ...
-      pmR.junction(lastj).time(1)...
-      + pmr2.junction(lastj-1).time(1);
-   %p_out_mouth(lastj)= -pmR.junction(lastj).time(1);
+   p_out_mouth = pmR(lastj) + pmr2(1,lastj-1);
+   %p_out_mouth(lastj)= -pmR(lastj);
 elseif radimproutine == 2
    Rm.state(:,2) ...
       = Rm.A*Rm.state(:,1) ...
-      + Rm.B*pmr2.junction(numcyl).time(1);
-   pmR.junction(lastj).time(1) ...
+      + Rm.B*pmr2(1,numcyl);
+   pmR(lastj) ...
       = Rm.C*Rm.state(:,1) ...
-      + Rm.D*pmr2.junction(numcyl).time(1);
+      + Rm.D*pmr2(1,numcyl);
    Rm.state(:,1) = Rm.state(:,2);
-   %	pmR.junction(lastj).time(1) ...
-   %		= pmr2.junction(numcyl).time(1)	* R;
-   p_out_mouth ...
-      = pmR.junction(lastj).time(1)...
-      + pmr2.junction(lastj-1).time(1);
+   %	pmR(lastj) = pmr2(1,numcyl) * R;
+   p_out_mouth = pmR(lastj) + pmr2(1,lastj-1);
 end
 
 % reflection and transmission of ingoing wave
-for i=numcyl:-1:2
-   ppR.junction(i).time(1)=ppl2.junction(i+1).time(1)*...
-      (Bp(i)-1)/(Bp(i)+1);          % reflected part of ppl2
-   ppT.junction(i).time(1)=ppR.junction(i).time(1)+...
-      ppl2.junction(i+1).time(1);   % transmitted part of ppl2
-end
+ppR(i) = ppl2(i+1).*(Bp(i)-1)./(Bp(i)+1);       % reflected part of ppl2
+ppT(i) = ppR(i) + ppl2(i+1);                    % transmitted part of ppl2
 
 % reflection and transmission of ingoing wave at input end (glottis)
-% ppR.junction(1).time(1) = ppl2.junction(2).time(1)*(Bglotp-1)/(Bglotp+1); % should be valid
-ppR.junction(1).time(1) = ppl2.junction(2).time(1); % modified to match voctract (D)!	% should be erased
-% ppT.junction(1).time(1) = ppR.junction(1).time(1)+ppl2.junction(2).time(1); % not in voctract! % should be valid
+% ppR(1) = ppl2(2)*(Bglotp-1)/(Bglotp+1); % should be valid
+ppR(1) = ppl2(2); % modified to match voctract (D)!	% should be erased
+% ppT(1) = ppR(1)+ppl2(2); % not in voctract! % should be valid
 
 % pressure reflected to glottis
-%p_out_glottis = ppR.junction(1).time(1);
+%p_out_glottis = ppR(1);
 
-% timeshift of outgoing and ingoing waves
-for i=1:numcyl
-   pmr2.junction(i).time(2:lastp2(i))=...
-      pmr2.junction(i).time(1:lastp2(i)-1);
-   ppl2.junction(i+1).time(2:lastp2(i))=...
-      ppl2.junction(i+1).time(1:lastp2(i)-1);
-end
-zmR.junction(lastj).time(2)=zmR.junction(lastj).time(1);
+% timeshift of outgoing waves (older values of ppl2 are not used)
+pmr2(2,1:numcyl) = pmr2(1,1:numcyl);
+zmR(2,lastj)     = zmR(1,lastj);
 % end of timeshift
 
 % newest element of outgoing wave (incl. from glottis = from Nils)
-%for i=1:numcyl
-for i=2:numcyl % modified to match voctract (E)
-   pmr2.junction(i).time(1)=ppR.junction(i).time(1)+...
-      pmT.junction(i).time(1);
-   pmr2.junction(i).time(1)=damp*pmr2.junction(i).time(1);
-end
-pmr2.junction(1).time(1)=ppR.junction(1).time(1); % line added to match voctract (E)
-pmr2.junction(1).time(1)=damp*pmr2.junction(1).time(1); % line added to match voctract (E)
+% (junction 1 without pmT: modified to match voctract (E))
+pmr2(1,i) = ppR(i) + pmT(i);
+pmr2(1,i) = damp*pmr2(1,i);
+pmr2(1,1) = ppR(1); % line added to match voctract (E)
+pmr2(1,1) = damp*pmr2(1,1); % line added to match voctract (E)
 
 % newest element of ingoing wave
-ppl2.junction(lastj).time(1)=pmR.junction(lastj).time(1);
-for i=numcyl:-1:2
-   ppl2.junction(i).time(1)=pmR.junction(i).time(1)+...
-      ppT.junction(i).time(1);
-   ppl2.junction(i).time(1)=damp*ppl2.junction(i).time(1);
-end
+ppl2(lastj) = pmR(lastj);
+ppl2(i) = pmR(i) + ppT(i);
+ppl2(i) = damp*ppl2(i);
 
 % newest element of ingoing wave into vocal folds (to Nils)
-pin_gl_ac = pmR.junction(1).time(1)+ppT.junction(1).time(1);
+pin_gl_ac = pmR(1)+ppT(1);
 
 % for i=1:numcyl;
 %   dudu1(i) = pmr2.junction(i).time(1);		% wave runs downstream
@@ -241,20 +192,42 @@ pin_gl_ac = pmR.junction(1).time(1)+ppT.junction(1).time(1);
 % axis([-inf inf -mdudu mdudu]);
 % axis([-inf inf -1 1]);
 %end
-PARTRACT.geom.Bm = Bm;
-PARTRACT.geom.Bp = Bp;
-PARTRACT.geom.a32 = a32;
-PARTRACT.geom.Teta32 = Teta32;
-PARTRACT.geom.A32 = A32;
-PARTRACT.geom.numcyl = numcyl;
-PARTRACT.geom.lastj = lastj;
-PARTRACT.geom.lastp2 = lastp2;
-PARTRACT.geom.rvoc = sqrt(vocarea/pi);
-PARTRACT.press.damp = damp;
-PARTRACT.press.pmr2 = pmr2;
-PARTRACT.press.ppl2 = ppl2;
-PARTRACT.press.pmR = pmR;
-PARTRACT.press.pmT = pmT;
-PARTRACT.press.ppR = ppR;
-PARTRACT.press.ppT = ppT;
-PARTRACT.press.zmR = zmR;
+PARTRACT.Rm   = Rm;
+PARTRACT.pmr2 = pmr2;
+PARTRACT.ppl2 = ppl2;
+PARTRACT.pmR  = pmR;
+PARTRACT.pmT  = pmT;
+PARTRACT.ppR  = ppR;
+PARTRACT.ppT  = ppT;
+PARTRACT.zmR  = zmR;
+end
+
+% -------------------------------------------------------------------------
+function geom = tractgeometry(geom, radius, spacing, c, Xi0)
+% reflection and radiation coefficients of an area function, as in initract
+geom.radius  = radius;
+geom.spacing = spacing;
+geom.c       = c;
+geom.Xi0     = Xi0;
+numcyl = length(radius);		% number of cylinders constituting the VT model
+geom.numcyl = numcyl;
+geom.lastj  = numcyl+1;			% index of last junction (=output end)
+c0 = c;							% sound speed in air [m/s], GLOBAL!
+Fs = round(c0/spacing);			% sampling frequency
+dt = 1/Fs;						% time increment [s]
+geom.damp = 1-Xi0;
+for i = 2:numcyl
+   geom.Bm(i) = (radius(i-1)/radius(i))^2;	% Sout/Sin
+end
+geom.Bm(1) = 1;	% dummy value for division in next line
+geom.Bp = 1./geom.Bm;
+a = -c0/(2*radius(numcyl));
+geom.a32 = a;
+b3 = a;
+geom.Teta32 = exp(b3*dt);		% matrix Teta for output end
+TT21 = ((b3*dt-1)+exp(-b3*dt))/(dt*b3^2);	% 2nd row, 1st col.
+TT22 = (1-(1+b3*dt)*exp(-b3*dt))/(dt*b3^2);
+TetaT32 = [TT21 TT22];			% matrix	TetaTilde for output end
+geom.A32 = geom.Teta32*TetaT32;	% matrix A (1 row, 2 columns) for output end
+geom.rvoc = radius(1);
+end

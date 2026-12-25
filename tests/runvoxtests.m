@@ -39,7 +39,7 @@ p = inputParser;
 addParameter(p, 'Tests', {'codeanalyzer', 'regression', 'guisweep', 'tubes'});
 addParameter(p, 'Baseline', 'main');
 addParameter(p, 'WorkDir', '');
-addParameter(p, 'Groups', {'basic', 'registers', 'shapes', 'graphics', 'coupling'});
+addParameter(p, 'Groups', {'basic', 'registers', 'shapes', 'graphics', 'coupling', 'tractsteps'});
 parse(p, varargin{:});
 opt = p.Results;
 tests = cellstr(opt.Tests);
@@ -200,7 +200,9 @@ if ispc
 else
     hide = '-nodisplay';
 end
-cmd = sprintf('"%s" %s -batch "addpath(%s); %s"', exe, hide, q(testsdir), call);
+% explicit exit: without it hidden processes that had shown the surfaces of a
+% fold result did not end on R2026a (Windows)
+cmd = sprintf('"%s" %s -batch "addpath(%s); %s; exit(0)"', exe, hide, q(testsdir), call);
 [status, out] = system(cmd);
 fid = fopen(logfile, 'w');
 if fid > 0
