@@ -63,63 +63,40 @@ xvm = xv - (dv-dm)/2;								    %m
 % wv = xv-dv/2;											%m
 % wm = xm-dm/2;											%m
 
-for i = 1:2
-    for j = 1:MAXM
-        if i == 1     %left fold
-            wv(i,j) = xv(i,j)-dv/2-Infold.lvoffset(j)/1e4;           %m
-            wm(i,j) = xm(i,j)-dm/2-Infold.lmoffset(j)/1e4;		   %m
-        else          %right fold
-            wv(i,j) = xv(i,j)-dv/2-Infold.rvoffset(j)/1e4;           %m
-            wm(i,j) = xm(i,j)-dm/2-Infold.rmoffset(j)/1e4;           %m
-        end
-    end
-end
+% all masses at once, results as with the former loops (#77)
+J = 1:MAXM;
+wv(1,J) = xv(1,J)-dv/2-reshape(Infold.lvoffset(J),1,[])/1e4;   % left fold  [m]
+wm(1,J) = xm(1,J)-dm/2-reshape(Infold.lmoffset(J),1,[])/1e4;
+wv(2,J) = xv(2,J)-dv/2-reshape(Infold.rvoffset(J),1,[])/1e4;   % right fold [m]
+wm(2,J) = xm(2,J)-dm/2-reshape(Infold.rmoffset(J),1,[])/1e4;
 
 
 % closing flags ------------------------------------------------------
-for j = 1:MAXM
-   if (xv(1,j)-Infold.lvoffset(j)/1e3 == dv/2 & xv(2,j)-Infold.rvoffset(j)/1e3 == dv/2)
-      av(1,j)  = 0;
-      vc(j)    = 1;
-   elseif ((sign(wv(1,j))==-1 & sign(wv(2,j)) == -1) | ((wv(1,j) + wv(2,j)) == 0) |(sign(wv(1,j)+wv(2,j)) == -1))
-      av(1,j)  = 0;
-      vc(j)    = 1;
-   else
-      av(1,j) = (wv(1,j)+wv(2,j)) * a;
-      vc(j)   = 0;
-   end
-end
+width  = wv(1,J) + wv(2,J);
+closed = (xv(1,J)-reshape(Infold.lvoffset(J),1,[])/1e3 == dv/2 & xv(2,J)-reshape(Infold.rvoffset(J),1,[])/1e3 == dv/2) ...
+   | (wv(1,J) < 0 & wv(2,J) < 0) | width <= 0;
+av(1,J) = width * a;
+av(1,closed) = 0;
+vc(J) = double(closed);
 
-for j = 1:MAXM
-   if (xm(1,j)-Infold.lmoffset(j)/1e3 == dv/2 & xm(2,j)-Infold.rmoffset(j)/1e3 == dv/2)
-      am(1,j) = 0;
-      mc(j)   = 1;
-   elseif ((sign(wm(1,j))==-1 & sign(wm(2,j)) == -1) | ((wm(1,j) + wm(2,j)) == 0) |(sign(wm(1,j)+wm(2,j)) == -1))
-      am(1,j) = 0;
-      mc(j)   = 1;
-   else
-      am(1,j) = (wm(1,j)+wm(2,j)) * a;
-      mc(j)   = 0;
-   end
-end
+width  = wm(1,J) + wm(2,J);
+closed = (xm(1,J)-reshape(Infold.lmoffset(J),1,[])/1e3 == dv/2 & xm(2,J)-reshape(Infold.rmoffset(J),1,[])/1e3 == dv/2) ...
+   | (wm(1,J) < 0 & wm(2,J) < 0) | width <= 0;
+am(1,J) = width * a;
+am(1,closed) = 0;
+mc(J) = double(closed);
 
 contz = (zm<(zv+(thm+thv)/2));
 
 
 % glottal areas ------------------------------------------------------
  
-for j = 1:MAXM
-   amin(j) = min(av(1,j),am(1,j));									%m^2
-end
+amin(J) = min(av(1,J),am(1,J));									%m^2
 
 % dampingfactors -----------------------------------------------------
 
-for h = 1:2
-   for i = 1:MAXM
-      cetaxv(h,i) = (vc(i) * cetav_c(h,i) + cetav_o(h,i));
-      cetaxm(h,i) = (mc(i) * cetam_c(h,i) + cetam_o(h,i));
-   end
-end
+cetaxv(1:2,J) = vc(J) .* cetav_c(1:2,J) + cetav_o(1:2,J);
+cetaxm(1:2,J) = mc(J) .* cetam_c(1:2,J) + cetam_o(1:2,J);
 cetazv = (contz .* cetaz_c + cetaz_o);
 cetazm = (contz .* cetaz_c + cetaz_o);
 

@@ -218,12 +218,9 @@ r0v(1,1) = sqrt((x0v(1,1) - x0v0(1,1))^2 + (z0v(1,1) - z0v0(1,1))^2 + a^2);
 r0v(2,1) = sqrt((x0v(2,1) - x0v0(2,1))^2 + (z0v(2,1) - z0v0(1,2))^2 + a^2);
 
 if MAXM > 1
-    for i = 1:2
-        for j = 2:MAXM
-            r0m(i,j) = sqrt((x0m(i,j) - x0m(i,j))^2 + (z0m(i,j) - z0m(i,j))^2 + a^2);
-            r0v(i,j) = sqrt((x0v(i,j) - x0v(i,j))^2 + (z0v(i,j) - z0v(i,j))^2 + a^2);
-        end
-    end
+    % (the former loops took the differences of every mass with itself: 0)
+    r0m(1:2,2:MAXM) = sqrt(a^2);
+    r0v(1:2,2:MAXM) = sqrt(a^2);
 end
 for j = 1:2
     r0m(j,MAXM+1) = sqrt((x0mmaxmp1(j,1) - x0m(j,MAXM))^2 + (z0mmaxmp1(1,j) - z0m(j,MAXM))^2 + a^2);
