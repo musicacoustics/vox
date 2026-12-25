@@ -1,30 +1,21 @@
-function due = voxdrawdue(action)
-%VOXDRAWDUE  Limit a display in the time loop to about 25 updates per second
-%   DUE = VOXDRAWDUE(FORCE) is true if FORCE is true or if the pause since
-%   the last VOXDRAWDUE('done') is over: 40 ms, or twice the time of the
-%   last drawing if that is longer (at most 0.2 s), so that a slow display
-%   leaves time for the calculation and Break still reacts at once.
+function due = voxdrawdue(action, force)
+%VOXDRAWDUE  Is the mass display drawn for this sample?
+%   DUE = VOXDRAWDUE(K, FORCE) is true for every 5th sample K, for the first
+%   one, if FORCE is true and after VOXDRAWDUE('reset'). The number of
+%   samples between two pictures is constant, so the vibration runs evenly:
+%   20 pictures per period at 220 Hz and 22050 Hz sampling rate, 40 at
+%   110 Hz. Pictures after a constant time (as the progress bar has them)
+%   skip a changing number of samples, up to a whole period (#77).
 %
-%   VOXDRAWDUE('done')  after drawing: the pause starts
 %   VOXDRAWDUE('reset') the next question is answered with true
 %
-%   The time is kept between the calls: Combi calls siggi anew for every
-%   sample (#77).
-%
-%   See also siggi, combicalc, plotmass, voxwaitbar.
+%   See also siggi, combicalc, plotmass.
 
-persistent tstart tlast wait   % start of the last drawing, its end, pause [s]
-if ~ischar(action)
-    due = action || isempty(tlast) || toc(tlast) >= wait;
-    if due
-        tstart = tic;
-    end
-elseif strcmp(action, 'done')
-    wait  = min(0.2, max(0.04, 2*toc(tstart)));
-    tlast = tic;
-elseif strcmp(action, 'reset')
-    tlast = [];
+persistent next   % draw the next sample in any case
+if ischar(action)
+    next = true;
 else
-    error('voxdrawdue:action', 'Unknown action ''%s''.', action);
+    due  = force || isequal(next, true) || mod(action-1, 5) == 0;
+    next = false;
 end
 end

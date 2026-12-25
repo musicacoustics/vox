@@ -62,7 +62,7 @@ try
     set(Hndl.gronf, 'value', 1); vox('gronf');
     set(Hndl.DurationStr, 'string', '10'); vox('refreshDuration', 'string');
     vox('foldcalc');
-    nfaces = numel(Hndl.plotmassrec21) + numel(Hndl.plotmassrec22);
+    nfaces = size(get(Hndl.plotmassrec21, 'XData'), 2) + size(get(Hndl.plotmassrec22, 'XData'), 2);
     check(sprintf('Fold Calc 10 ms with graphics: no error, %d faces in the 3D view', nfaces), nfaces == 6*MAXM);
     GRONF = 0;
     vox('closevox');
@@ -90,15 +90,17 @@ end
 
 function [ok, msg] = checkfaces(H, MAXM, a, v1, v2, m1, m2, vz1, vz2, mz1, mz2)
 % faces of every mass against the expected geometry [m]; patches in mm
+% (one patch for all vocalis masses, one for all mucosa masses; columns:
+% front, medial and top face of mass 1, then of mass 2, ...)
 ok = true;  minx = inf;  dmed = 0;  ovl = 0;  dfront = 0;
 for i = 1:MAXM
-    pv = H.plotmassrec21(i,:);  pm = H.plotmassrec22(i,:);
-    X = [cell2mat(get(pv, 'XData')'), cell2mat(get(pm, 'XData')')];
-    minx = min(minx, min(X(:)));
+    col = 3*(i-1) + (1:3);
+    pv = faces(H.plotmassrec21, col);  pm = faces(H.plotmassrec22, col);
+    minx = min([minx, min(pv.XData), min(pm.XData)]);
     % medial faces: full area a*height
-    dmed = max(dmed, abs(facearea(pv(2), 'YData', 'ZData') - 1e6*a*(vz2 - vz1)));
+    dmed = max(dmed, abs(facearea(pv, 2, 'YData', 'ZData') - 1e6*a*(vz2 - vz1)));
     % front faces: no overlap; mucosa = its box minus the vocalis box
-    fv = shape(pv(1));  fm = shape(pm(1));
+    fv = shape(pv);  fm = shape(pm);
     ovl = max(ovl, area(intersect(fv, fm)));
     box = polyshape(1e3*[m1 m2 m2 m1], 1e3*[mz1 mz1 mz2 mz2]);
     vbox = polyshape(1e3*[v1 v2 v2 v1], 1e3*[vz1 vz1 vz2 vz2]);
@@ -109,11 +111,20 @@ msg = sprintf('min x %.3g mm, medial face of the vocalis %.2g mm^2 off, front ov
     minx, dmed, ovl, dfront);
 end
 
-function s = shape(p)
-s = polyshape(get(p, 'XData'), get(p, 'ZData'));
+function f = faces(p, col)
+% the three faces of one mass: columns of the patch data
+for c = {'XData', 'YData', 'ZData'}
+    data = get(p, c{1});
+    f.(c{1}) = data(:, col);
+end
 end
 
-function A = facearea(p, c1, c2)
-% area of a face in the plane of the coordinates c1, c2 [mm^2]
-A = area(polyshape(get(p, c1), get(p, c2)));
+function s = shape(f)
+% front face
+s = polyshape(f.XData(:, 1), f.ZData(:, 1));
+end
+
+function A = facearea(f, k, c1, c2)
+% area of face k in the plane of the coordinates c1, c2 [mm^2]
+A = area(polyshape(f.(c1)(:, k), f.(c2)(:, k)));
 end
