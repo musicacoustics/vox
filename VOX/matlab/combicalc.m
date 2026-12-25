@@ -541,7 +541,7 @@ if n_samples > 0
         set(Hndl.INPUT, 'value', 4);
         % vox('break') sets CALC to 0; vox('input') would then clear the signal
         % window (GRON) as for a loaded result (#77)
-        CALC = 1;
+        CALC = 1; %#ok<NASGU> global, read by vox('input')
         vox('input');
     end;
 else
