@@ -2,8 +2,8 @@ function voxwaterfall(action, t, y, maxstep, note)
 %VOXWATERFALL  Waterfall plot of the vocal tract during the calculation
 %   VOXWATERFALL('start', N, TMAX, MAXSTEP, NOTE) before a calculation of N
 %   samples that ends at the time TMAX [ms]; at most MAXSTEP samples (inf:
-%   no limit) are calculated between two pictures. NOTE stands behind the
-%   name of the time axis.
+%   no limit) are calculated between two pictures. NOTE: true for an impulse
+%   response (Tract Calc), stands at the time axis.
 %
 %   VOXWATERFALL(K, T, Y) after the calculation of sample K: T contains the
 %   times [ms] and Y the pressures [Pa] (one row per position in the tract)
@@ -25,6 +25,9 @@ function voxwaterfall(action, t, y, maxstep, note)
 %   part. (MATLAB's waterfall draws every curve as one polygon; this took
 %   2 s for 1800 and 13 s for 8800 samples.)
 %
+%   VOXWATERFALL('result', DATA) shows the result DATA of an earlier
+%   calculation (data.out.h, data.Fs) in the same window, as after 'end'.
+%
 %   See also voctract, ctim2, combicalc, voxwaitbar.
 
 global Hndl %#ok<GVMIS> handles of all VOX windows
@@ -45,13 +48,26 @@ if strcmp(action, 'start')
         w.limit = maxstep;
     end
     if nargin > 4
-        w.note = note;
+        w.note = impulsenote(note);
     end
     return
 end
 
 isopen = isfield(Hndl, 'voctractfig') && ishghandle(Hndl.voctractfig) ...
     && ishghandle(Hndl.voctractfigplot);
+
+if strcmp(action, 'result')
+    data = t;
+    y    = data.out.h;
+    t    = (1:size(y, 2))*1000/data.Fs;   % data.out.t is in s or ms
+    voxwaterfall('start', numel(t), t(end), inf, ~isfield(data.out, 'out_vf_voc_vek'));
+    if ~isopen
+        openwindow;
+    end
+    voxwaterfall('end', t, y);
+    figure(Hndl.voctractfig);
+    return
+end
 
 if strcmp(action, 'end')
     if isopen && ~isempty(t)
@@ -72,11 +88,7 @@ if k - w.drawn < min(w.limit, max(1, round(w.ntotal*w.goal/w.tend/120)))
     return   % about 120 steps from the left to the right end of the axis
 end
 if ~isopen
-    Hndl.voctractfig = figure('visible','on','NumberTitle','off', ...
-        'Name','Wave propagation in the vocal tract','Units','normalized',...
-        'Position',[.5 .05 .5 .4]);
-    set(Hndl.voctractfig,'MenuBar', 'none');
-    Hndl.voctractfigplot = axes('Parent', Hndl.voctractfig);
+    openwindow;
     w.drawn = 0;
 end
 
@@ -86,6 +98,7 @@ while w.goal < w.tend && t(k) >= 0.98*w.goal
     compress = true;
 end
 if w.drawn == 0   % empty axes (new, or with the plot of the last calculation)
+    figure(Hndl.voctractfig);   % to the front, once per calculation
     ax = emptyaxes(w, size(y, 1));
     w.shown = w.goal;
     set(ax, 'XLim', [0 w.shown]);
@@ -139,6 +152,24 @@ else
 end
 w.drawn = k;
 voxwaitbar('show');
+end
+
+function openwindow
+% the only window of this plot
+global Hndl %#ok<GVMIS> handles of all VOX windows
+Hndl.voctractfig = figure('visible','on','NumberTitle','off', ...
+    'Name','Wave propagation in the vocal tract','Units','normalized',...
+    'Position',[.5 .05 .5 .4]);
+set(Hndl.voctractfig,'MenuBar', 'none');
+Hndl.voctractfigplot = axes('Parent', Hndl.voctractfig);
+end
+
+function str = impulsenote(isimpulse)
+% addition to the name of the time axis for the impulse response
+str = '';
+if isimpulse
+    str = ' after an impulse of 1 Pa (94 dB SPL) at the glottis';
+end
 end
 
 function w = newpart(w, first)

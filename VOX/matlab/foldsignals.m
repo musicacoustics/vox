@@ -1,6 +1,6 @@
 % Script, called by siggi (Fold Calc with GRON): signals up to sample n for
 % the window "Sound pressure during calculation"
-time     = [1:n]/Fs*1000;
+time     = (1:n)/Fs*1000;
 Vektor1  = [rvocmm(1:n);rtrachmm(1:n);minareamm(1:n)];
 Vektor2  = [y(1:n);ysub(1:n);ys0(1:n)];
 Vektor6  = [sum_uccm(1:n);gradient(sum_uccm(1:n))];
