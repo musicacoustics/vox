@@ -88,14 +88,15 @@ to 0.9 cm² with 4 to 12 mm longer lips fit equally well.
 
 ## Vowel /yy/ from published measurements
 
-Two more entries of the vowel menu hold measured shapes (#86). Nothing was
+Two more entries of the vowel menu hold measured shapes (#86); the estimate
+above is /y1/ (ny, est.), 22. Nothing was
 fitted; the published sections were only resampled to the spacing of the other
 vowels (3.97 mm, mean of the logarithm of the area).
 
 | Menu | Source | Length | Constriction | Lips |
 |---|---|---|---|---|
-| /yy/ (ny, MRI), 23 | C. Ericsdotter: Articulatory-Acoustic Relationships in Swedish Vowel Sounds, thesis, Stockholm University 2005, appendix E5: one man, areas perpendicular to the midline ("CE"), geometric mean of the tokens DM30y and DM41y | 18.3 cm | 0.22 cm² | 1.16 cm² |
-| /yy/ (ny, X-ray), 24 | G. Fant: Swedish vowels and a new three-parameter model, TMH-QPSR 42(1), 2001, 43-49: one man, read from the curve in figure 4, ±0.15 cm² | 19.0 cm | 0.68 cm² | 4.37 cm² |
+| /y2/ (ny, MRI), 23 | C. Ericsdotter: Articulatory-Acoustic Relationships in Swedish Vowel Sounds, thesis, Stockholm University 2005, appendix E5: one man, areas perpendicular to the midline ("CE"), geometric mean of the tokens DM30y and DM41y | 18.3 cm | 0.22 cm² | 1.16 cm² |
+| /y3/ (ny, X-ray), 24 | G. Fant: Swedish vowels and a new three-parameter model, TMH-QPSR 42(1), 2001, 43-49: one man, read from the curve in figure 4, ±0.15 cm² | 19.0 cm | 0.68 cm² | 4.37 cm² |
 
 | | F1 | F2 | F3 |
 |---|---|---|---|
