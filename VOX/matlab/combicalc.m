@@ -126,6 +126,7 @@ if n_samples > 0
 
             Hndl.mainwaitfigure = voxwaitbar(0, 'Calculating combined fold/tract signal...');
             voxwaterfall('start', n_samples, 1000*n_samples/Fs, 10);
+            voxdrawdue('last', n_samples);
 
             % why is this:
             BRK      = 0;
@@ -150,9 +151,6 @@ if n_samples > 0
             break
         end
         Infold.k = ii;      % parameter for foldsig
-        if ii ==  n_samples
-            voxdrawdue('reset');   % siggi draws the masses for the last sample (#77)
-        end
 
 
         % batch mode stuff
@@ -354,7 +352,7 @@ if n_samples > 0
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == =
         % Graphic output of intermediate signals
-        if GRON
+        if GRON && voxdrawdue(ii)   % every 5th sample (#77)
             time    = [1:ii]/Fs*1000;
             Vektor1 = [minareamm; rvocmm; out_y; glotnoise_vek; sum_uccm];
             Vektor2 = [out_vf_voc_vek; out_vf_trach_vek; pin_gl_ac_vek; ys0];
@@ -362,22 +360,13 @@ if n_samples > 0
             if (voxfigflag('Sound pressure during calculation',1) ==  1)&(ii>1)   %
                 set(0,'CurrentFigure',Hndl.infofigure)
                 yaxe = Hndl.infofig.yaxe;
-                sig1 = Hndl.infofig.sig1;
-                sig2 = Hndl.infofig.sig2;
-                for ii = 1:size(sig1,1)
-                    set(sig1(ii),'XData',time, 'YData',Vektor1(ii,:));
-                end;
-                for ii = 1:size(sig2,1)
-                    set(sig2(ii),'XData',time, 'YData',Vektor2(ii,:));
-                end;
-                set(yaxe(1),'XLim', [max(time)-10 max(time)]);
-                set(yaxe(2),'XLim', [max(time)-10 max(time)]);
+                voxsignals({Hndl.infofig.sig1, Hndl.infofig.sig2}, yaxe, time, {Vektor1, Vektor2}, 10);
                 ylimit1 = get(yaxe(1),'YLim');
                 ylimit2 = get(yaxe(2),'YLim');
                 yinc1   = (ylimit1(2)-ylimit1(1))/5;
                 yinc2   = (ylimit2(2)-ylimit2(1))/5;
-                set(yaxe(1),'YTick',[ylimit1(1):yinc1:ylimit1(2)])
-                set(yaxe(2),'YTick',[ylimit2(1):yinc2:ylimit2(2)])
+                voxsetchanged(yaxe(1),'YTick',[ylimit1(1):yinc1:ylimit1(2)])
+                voxsetchanged(yaxe(2),'YTick',[ylimit2(1):yinc2:ylimit2(2)])
 %                 if time > 0.03
 %                     display('hallo')
 %                 end
@@ -422,6 +411,18 @@ if n_samples > 0
     end; % end combicalc main loop
 
     disp('loop end');
+    % signals: all samples, so that earlier parts can be shown afterwards
+    if GRON && exist('yaxe', 'var') && all(ishghandle(yaxe)) && numel(out_y) > 1
+        voxsignals({Hndl.infofig.sig1, Hndl.infofig.sig2}, yaxe, [1:numel(out_y)]/Fs*1000, ...
+            {[minareamm; rvocmm; out_y; glotnoise_vek; sum_uccm], ...
+            [out_vf_voc_vek; out_vf_trach_vek; pin_gl_ac_vek; ys0]}, 10, true);
+        ylimit1 = get(yaxe(1),'YLim');
+        ylimit2 = get(yaxe(2),'YLim');
+        yinc1   = (ylimit1(2)-ylimit1(1))/5;
+        yinc2   = (ylimit2(2)-ylimit2(1))/5;
+        set(yaxe(1),'YTick',[ylimit1(1):yinc1:ylimit1(2)])
+        set(yaxe(2),'YTick',[ylimit2(1):yinc2:ylimit2(2)])
+    end
     if exist('y_out_all', 'var') && (GRONT ==  1 || GRONT ==  4)
         voxwaterfall('end', 1000*t(1:size(y_out_all,2)), y_out_all);
     end
