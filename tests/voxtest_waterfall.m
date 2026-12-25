@@ -1,0 +1,142 @@
+function voxtest_waterfall(voxdir)
+%VOXTEST_WATERFALL  Waterfall plot during the tract calculation (#77)
+%   voxtest_waterfall(voxdir) works in voxdir (a copy of VOX/matlab):
+%   1. voxwaterfall alone, with decaying signals: at the end of the
+%      calculation the part on the right contains every sample since the last
+%      compression, the part on the left everything before it, each
+%      normalized to its own maximum; line between them, texts, axes; new
+%      window if it has been closed
+%   2. Tract Calc with stairs and with tubes, Combi with tubes: same result
+%      with and without the plot; the plot after the calculation is the one
+%      of the MATLAB function waterfall (also after Break)
+%   Run it hidden (see runvoxtests).
+
+global TMAX Hndl GRONT %#ok<GVMIS> VOX is driven through its globals
+fprintf('MATLAB %s, waterfall plot in %s\n', version, voxdir);
+cd(voxdir);
+nfail = 0;
+
+% 1. the function alone
+Hndl = struct();
+n = 1600;  rows = 12;
+t = (1:n)/80;                                       % 20 ms
+y = sin((1:n)/9 + (1:rows)'/3).*exp(-(1:n)/200);
+y(4, 25) = 3;                                       % single high sample
+voxwaterfall('start', n, t(end));
+for k = 1:n
+    voxwaterfall(k, t(1:k), y(:, 1:k));
+    if k == 1000
+        close(Hndl.voctractfig);
+    end
+end
+ax = Hndl.voctractfigplot;
+border = get(findobj(ax, 'Type', 'line'), 'XData');
+check('new window after closing it: no line, everything in one part', isempty(border));
+close(Hndl.voctractfig);
+
+voxwaterfall('start', n, t(end));
+for k = 1:n
+    voxwaterfall(k, t, y);
+end
+ax = Hndl.voctractfigplot;
+border = get(findobj(ax, 'Type', 'line'), 'XData');
+first  = find(t == border(1));
+check(sprintf('compressed to the left half: line at %.2f of 20 ms, axis up to %.4g ms', border(1), max(xlim(ax))), ...
+    abs(border(1) - 10) < 0.5 && isequal(xlim(ax), [0 t(end)]));
+
+p = findobj(ax, 'Type', 'patch', 'EdgeColor', 'flat');
+left = arrayfun(@(h) isequal(get(h, 'FaceColor'), 'none'), p);
+z = get(p(left), 'ZData');  z = z(1:end-1, :);
+check(sprintf('left: %d columns, maximum of every position normalized to %.3g', size(z, 1), max(abs(y(:)))), ...
+    sum(left) == 1 && max(abs(max(abs(z), [], 1)' - max(abs(y(:, 1:first)), [], 2)/max(abs(y(:))))) < 1e-12);
+
+right = zeros(rows, n);
+for h = p(~left)'
+    x = get(h, 'XData');  z = get(h, 'ZData');
+    [~, i] = ismember(x(2:end-1, 1), t);
+    right(:, i) = z(2:end-1, :)';
+end
+last  = find(any(right, 1), 1, 'last');
+right = right(:, first:last);  part = y(:, first:last);
+scale = max(abs(part(:)))/max(abs(right(:)));
+check(sprintf('right: samples %d to %d, maximum at %.2f of the height', first, last, max(abs(right(:)))), ...
+    last > n - 20 && max(abs(right(:) - part(:)/scale)) < 1e-12 && max(abs(right(:))) > 0.9 && max(abs(right(:))) <= 1);
+
+axisright = findobj(Hndl.voctractfig, 'Tag', 'pressureright');
+labels = str2double([get(ax, 'ZTickLabel')'; get(axisright, 'YTickLabel')']);
+check(sprintf('pressure axes: left +-%.3g, right +-%.3g', labels(1, 2), labels(2, 2)), ...
+    abs(labels(1, 2)/max(abs(y(:))) - 1) < 0.01 && abs(labels(2, 2)/scale - 1) < 0.01);
+voxwaterfall('end', t, y);
+checkend('function alone', t, y);
+close(Hndl.voctractfig);
+
+% 2. in VOX
+vox;
+set(Hndl.surfs, 'value', 0);
+compare('Tract Calc, stairs', 1, 'tractcalc');
+compare('Tract Calc, tubes', 2, 'tractcalc');
+compare('Combi, tubes', 2, 'combicalc');
+
+vox('closevox');
+if nfail == 0
+    fprintf('RESULT PASS waterfall: normalized parts, axes, same results and same final plot, Break\n');
+else
+    fprintf('RESULT FAIL %d checks failed\n', nfail);
+    exit(1);
+end
+
+    function compare(label, mode, action)
+        set(Hndl.TractCalcMode, 'value', mode);
+        vox('tractcalcmode');
+        off = calculate(0, 10, action, false);
+        on  = calculate(1, 10, action, false);
+        check(sprintf('%s: %d samples, same result with and without waterfall', label, numel(on.y)), ...
+            isequaln(on.y, off.y) && isequaln(on.out.h, off.out.h));
+        checkend(label, on.out.t, on.out.h);
+        on = calculate(1, 2000, action, true);
+        checkend(sprintf('%s, Break after %d samples', label, size(on.out.h, 2)), on.out.t, on.out.h);
+    end
+
+    function d = calculate(gront, ms, action, stop)
+        d = get(Hndl.figureNumber, 'UserData');
+        if isfield(d, 'out')   % vox('gront') would show the last result
+            set(Hndl.figureNumber, 'UserData', rmfield(d, 'out'));
+        end
+        set(Hndl.gront, 'value', gront + 1);
+        vox('gront');
+        TMAX = ms;
+        set(Hndl.DurationStr, 'string', num2str(ms));
+        vox('refreshDuration', 'strsli');
+        if stop
+            timerobj = timer('StartDelay', 3, 'TimerFcn', @(~, ~) vox('break'));
+            cleanup = onCleanup(@() delete(timerobj));
+            start(timerobj);
+        end
+        evalc('vox(action)');
+        d = get(Hndl.figureNumber, 'UserData');
+        if GRONT ~= gront
+            error('voxtest_waterfall:gront', 'waterfall not switched to %d', gront);
+        end
+    end
+
+    function checkend(label, tt, yy)
+        % one patch with 2 additional corners before and 3 after the samples
+        q = findobj(Hndl.voctractfigplot, 'Type', 'patch');
+        zz = get(q, 'ZData');  xx = get(q, 'XData');
+        ok = isscalar(q) && isequal(size(zz), [numel(tt) + 5, size(yy, 1)]) ...
+            && isequal(zz(3:end-3, :), yy') && isequal(xx(3:end-3, 1), tt(:)) ...
+            && isempty(findobj(Hndl.voctractfig, 'Tag', 'pressureright')) ...
+            && isempty(findobj(Hndl.voctractfigplot, 'Type', 'text')) ...
+            && isequal(round(get(Hndl.voctractfigplot, 'View')), [0 85]);
+        check(sprintf('%s: final plot of %d samples as before', label, numel(tt)), ok);
+    end
+
+    function check(label, ok)
+        if ok
+            fprintf('%-100s ok\n', label);
+        else
+            fprintf('%-100s FAILED\n', label);
+            nfail = nfail + 1;
+        end
+    end
+end
