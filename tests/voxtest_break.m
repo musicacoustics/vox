@@ -1,8 +1,8 @@
 function voxtest_break(voxdir)
 %VOXTEST_BREAK  Break and Quit during a calculation (#77)
 %   voxtest_break(voxdir) works in voxdir (a copy of VOX/matlab). A timer
-%   calls vox('break') or vox('quit') 1.5 s after the start of a calculation
-%   that would take much longer:
+%   calls vox('break') or vox('quit') at the beginning of a calculation that
+%   would take much longer (see voxbreaktimer):
 %   - Fold Calc without and with mass display, Combi, Tract Calc: the
 %     calculation stops early, the result is the beginning of a complete
 %     calculation (bit-identical), and the matrices in figdata (contact
@@ -69,18 +69,15 @@ end
         vox('refreshDuration', 'strsli');
         lag = NaN;
         if ~isempty(stopaction)
-            t0 = tic;
-            t = timer('StartDelay', 1.5, 'TimerFcn', @(~, ~) stopnow(stopaction, t0));
+            t = voxbreaktimer(stopaction, @setlag);
             cleanup = onCleanup(@() delete(t));
-            start(t);
         end
         evalc('vox(action)');
         y = getfield(get(Hndl.figureNumber, 'UserData'), 'y'); %#ok<GFLD>
     end
 
-    function stopnow(stopaction, t0)
-        lag = toc(t0) - 1.5;
-        vox(stopaction);
+    function setlag(value)
+        lag = value;
     end
 
     function checkbreak(label, y, yfull, ms)

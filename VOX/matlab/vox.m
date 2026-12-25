@@ -938,14 +938,20 @@ switch action
             % show the waterfall of the last tract result in the window that the
             % next tract calculation uses as well (there were two windows, #77);
             % without a result it is opened by the calculation
-            if isfield(data, 'out') && isfield(data.out, 'h')
+            haspressures = isfield(data, 'out') && isfield(data.out, 'h');
+            if haspressures && isfield(data.out, 'out_vf_voc_vek')
+                % combi results of older versions contain the pressures of an
+                % earlier Tract Calc; the last row is the signal at the mouth
+                haspressures = isequal(data.out.h(end,:), reshape(data.y, 1, []));
+            end
+            if haspressures
                 try
                     voxwaterfall('result', data);
                 catch err
                     warning('Waterfall plot not possible: %s', err.message);
                 end
             else
-                disp('Waterfall: no tract result yet; it is drawn during the tract calculation.');
+                disp('Waterfall: this result has no pressures along the tract; they are drawn during the next calculation.');
             end
         elseif GRONT ==  2 % nothing?
         elseif GRONT ==  0 % close graphics window
