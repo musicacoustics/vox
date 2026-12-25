@@ -346,6 +346,17 @@ if n_samples > 0
                 end
                 y_out_all(:,ii) = PARTRACT.p_all;
             end
+            % shape of the tract beside the curves (#87); a control file, the
+            % batch mode or the editor may change it during the calculation
+            if ii ==  1 || ~isequal(data.radius, shaperadius)
+                shaperadius = data.radius;
+                if get(Hndl.TractCalcMode, 'Value') ==  2
+                    tractshape = voxtractshape(data.tubes);
+                else
+                    tractshape = voxtractshape(data.radius, data.spacing);
+                end
+                voxwaterfall('shape', tractshape);
+            end
             if GRONT ==  1 || GRONT ==  3
                 voxwaterfall(ii, 1000*t, y_out_all);   % draws only the new samples
             end
@@ -445,6 +456,7 @@ if n_samples > 0
         data.out.t        = t(1:ncalc);   % stairs: were those of an earlier Tract Calc
         data.out.segments = 1:size(y_out_all,1);
         data.out.h        = y_out_all;
+        data.out.shape    = tractshape;   % at the end of the calculation (#87)
         if GRONT ==  1 || GRONT ==  3
             voxwaterfall('end', 1000*data.out.t, y_out_all);
         end

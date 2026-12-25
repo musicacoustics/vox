@@ -5,6 +5,12 @@ function voxwaterfall(action, t, y, maxstep, note)
 %   no limit) are calculated between two pictures. NOTE: true for an impulse
 %   response (Tract Calc), stands at the time axis.
 %
+%   VOXWATERFALL('shape', SHAPE) after 'start', and again when the shape
+%   changes during the calculation: the equivalent area function (SHAPE of
+%   voxtractshape) stands on the left as a vertical contour, glottis at the
+%   bottom. Its steps have the same height as the curves between which the
+%   reflections arise (#87). Without a shape the plot has no contour.
+%
 %   VOXWATERFALL(K, T, Y) after the calculation of sample K: T contains the
 %   times [ms] and Y the pressures [Pa] (one row per position in the tract)
 %   up to sample K or longer. Every step draws only the new piece of the
@@ -27,9 +33,10 @@ function voxwaterfall(action, t, y, maxstep, note)
 %   2 s for 1800 and 13 s for 8800 samples.)
 %
 %   VOXWATERFALL('result', DATA) shows the result DATA of an earlier
-%   calculation (data.out.h, data.Fs) in the same window, as after 'end'.
+%   calculation (data.out.h, data.Fs, data.out.shape if the result has it) in
+%   the same window, as after 'end'.
 %
-%   See also voctract, ctim2, combicalc, voxwaitbar.
+%   See also voctract, ctim2, combicalc, voxtractshape, voxwaitbar.
 
 global Hndl %#ok<GVMIS> handles of all VOX windows
 % ntotal, tend, limit   samples in total, end time, limit of the step
@@ -39,18 +46,23 @@ global Hndl %#ok<GVMIS> handles of all VOX windows
 % scale, pieces, label  right part: pressure of the height 1, patches, text
 % border, left          vertical line, text of the left part
 % peak                  largest pressure so far
+% shape, contour        shape of the tract: now and as drawn
 persistent w
 
 if strcmp(action, 'start')
     w = struct('ntotal', t, 'tend', y, 'limit', inf, 'hold', max(1, round(t/y)), ...
         'drawn', 0, 'first', 1, 'goal', y/8, 'shown', y/8, 'scale', 0, ...
-        'pieces', [], 'label', [], 'border', [], 'left', [], 'peak', 0, 'note', '');
+        'pieces', [], 'label', [], 'border', [], 'left', [], 'peak', 0, 'note', '', ...
+        'shape', [], 'contour', []);
     if nargin > 3
         w.limit = maxstep;
     end
     if nargin > 4
         w.note = impulsenote(note);
     end
+    return
+elseif strcmp(action, 'shape')
+    w.shape = t;
     return
 end
 
@@ -62,6 +74,9 @@ if strcmp(action, 'result')
     y    = data.out.h;
     t    = (1:size(y, 2))*1000/data.Fs;   % data.out.t is in s or ms
     voxwaterfall('start', numel(t), t(end), inf, ~isfield(data.out, 'out_vf_voc_vek'));
+    if isfield(data.out, 'shape')   % not in results of older versions
+        voxwaterfall('shape', data.out.shape);
+    end
     if ~isopen
         openwindow;
     end
@@ -73,6 +88,7 @@ end
 if strcmp(action, 'end')
     if isopen && ~isempty(t)
         ax = emptyaxes(w, size(y, 1));
+        w.contour = w.shape;
         n  = numel(t);
         w.peak = max(max(abs(y)));
         history(ax, t, y, n, w.peak, w.hold, 2000);
@@ -101,6 +117,7 @@ end
 if w.drawn == 0   % empty axes (new, or with the plot of the last calculation)
     figure(Hndl.voctractfig);   % to the front, once per calculation
     ax = emptyaxes(w, size(y, 1));
+    w.contour = w.shape;
     w.shown = w.goal;
     set(ax, 'XLim', [0 w.shown]);
     [w.label, w.border, w.left] = deal([]);
@@ -127,6 +144,11 @@ else
         w.shown = min(w.goal, w.shown*2^(1/8));
         set(ax, 'XLim', [0 w.shown]);
     end
+end
+
+if ~isequal(w.contour, w.shape)   % control file or batch mode
+    contour(ax, w.shape, size(y, 1));
+    w.contour = w.shape;
 end
 
 % current part: draw it again only if a new maximum does not fit any more
@@ -187,7 +209,11 @@ delete(findobj(Hndl.voctractfig, 'Tag', 'pressureright'));
 delete(findobj(Hndl.voctractfig, 'Type', 'colorbar'));
 ax = Hndl.voctractfigplot;
 cla(ax, 'reset');
-set(ax, 'Position', [0.1 0.16 0.68 0.74], 'ZLim', [-1 1]);
+pos = [0.1 0.16 0.68 0.74];
+if fits(w.shape, rows)   % space for the area function on the left
+    pos = [0.27 0.16 0.51 0.74];
+end
+set(ax, 'Position', pos, 'ZLim', [-1 1]);
 view(ax, 0, 85)
 if rows <= 12   % tubes: no fractions of a position
     set(ax, 'YTick', 1:rows);
@@ -201,8 +227,56 @@ text(ax, 1.06, 0.55, 'Position in the tract (1: glottis)', 'Units', 'normalized'
     'HorizontalAlignment', 'center', 'Rotation', 90);
 zlabel(ax, 'p [Pa]', 'Rotation', 0, 'HorizontalAlignment', 'right');
 bar = colorbar(ax, 'Position', [0.92 0.16 0.015 0.74]);
-set(ax, 'Position', [0.1 0.16 0.68 0.74]);
+set(ax, 'Position', pos);
 ylabel(bar, 'Sound pressure level L [dB SPL]');
+delete(findobj(Hndl.voctractfig, 'Tag', 'areafunction'));
+contour(ax, w.shape, rows);
+end
+
+function ok = fits(shape, rows)
+% true if the shape belongs to the curves: one curve per section and the mouth
+ok = ~isempty(shape) && size(shape.tubes, 1) + 1 == rows;
+end
+
+function contour(ax, shape, rows)
+% The equivalent area function on the left of the curves, area to the right.
+% Section i reaches from i to i + 1 (curves at the ends of the tubes) or from
+% i - 0.5 to i + 0.5 (curves in the cylinders); its height is that of the
+% zero lines of these curves in view(0,85). Ticks: distance from the glottis.
+if ~fits(shape, rows)
+    return
+end
+n    = rows - 1;
+r    = shape.tubes(:, 2:3)';
+part = (0:0.125:1)';                       % along a cone
+area = 1e4*pi*(r(1, :) + part*(r(2, :) - r(1, :))).^2;   % [cm^2]
+ends = (1:n+1) - 0.5*shape.centre;         % heights of the ends of the sections
+high = ends(1:n) + part;
+dist = 100*[0; cumsum(shape.tubes(:, 1))]';   % their distances from the glottis [cm]
+h = findobj(get(ax, 'Parent'), 'Tag', 'areafunction');
+if isempty(h)
+    pos  = get(ax, 'Position');
+    unit = pos(4)/(cosd(85) + sind(85));
+    set(ax, 'YLim', [1 - 0.5*shape.centre, rows + 0.5*shape.centre]);
+    h = axes('Parent', get(ax, 'Parent'), 'Tag', 'areafunction', ...
+        'Position', [0.075, pos(2) + unit*cosd(85)/2, 0.13, unit*sind(85)], ...
+        'YLim', get(ax, 'YLim'), 'TickDir', 'out', 'Box', 'off', ...
+        'Color', 'none', 'FontSize', get(ax, 'FontSize'));
+    line = get(h, 'XColor');
+    patch('Parent', h, 'EdgeColor', line, 'LineWidth', 1, ...
+        'FaceColor', 0.8*get(ax, 'Color') + 0.2*line);
+    xlabel(h, 'Area [cm^2]');
+    ylabel(h, 'Distance from the glottis [cm]');
+end
+if rows <= 12   % tubes: all ends
+    ticks = dist;
+else
+    ticks = 0:2:dist(end);
+end
+set(h, 'YTick', interp1(dist, ends, ticks), 'YTickLabel', compose('%.3g', ticks), ...
+    'XLim', [0, 1.05*max(area(:))]);
+set(findobj(h, 'Type', 'patch'), 'XData', [0; area(:); 0], ...
+    'YData', [ends(1); high(:); ends(end)]);
 end
 
 function L = spl(p)
