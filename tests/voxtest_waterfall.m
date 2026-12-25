@@ -9,6 +9,8 @@ function voxtest_waterfall(voxdir)
 %   2. Tract Calc and Combi, each with stairs and with tubes: same result
 %      with and without the plot; the plot after the calculation shows all
 %      samples (also after Break) and takes less than 2 s
+%      The area function on the left (#87): every section at the height of its
+%      curves, with the shape of the calculation, also when it changes
 %   3. only one window: the last result and the next calculation use the same
 %      one, "no graphs" closes it
 %   Run it hidden (see runvoxtests).
@@ -76,6 +78,27 @@ check('left: colour = level of the largest pressure so far or before', all(max(L
     spl(max(abs(y(:, 1:first)), [], 2)) < 1e-9) && max(L(:)) == spl(max(abs(y(:)))));
 voxwaterfall('end', t, y);
 checkend('function alone', t, y);
+check('without a shape: no area function', isempty(contourpatch));
+
+% area function that changes during the calculation: contour as before the
+% change and after it, one axes; a shape that does not fit is not drawn
+r = 0.005 + 0.001*(1:rows-1)';
+voxwaterfall('start', n, t(end));
+for k = 1:n
+    if k == 1 || k == 800
+        voxwaterfall('shape', voxtractshape(r*(1 + (k > 1)), 0.01));
+    end
+    voxwaterfall(k, t, y);
+    if k == 700
+        before = max(get(contourpatch, 'XData'));
+    end
+end
+after = max(get(contourpatch, 'XData'));
+check(sprintf('radius doubled during the calculation: largest area %.2f, then %.2f cm^2', before, after), ...
+    isscalar(contourpatch) && abs(before - 1e4*pi*r(end)^2) < 1e-9 && abs(after - 4*before) < 1e-9);
+voxwaterfall('shape', voxtractshape(r(1:3), 0.01));
+voxwaterfall('end', t, y);
+check('shape with another number of sections: not drawn', isempty(contourpatch));
 close(Hndl.voctractfig);
 
 % 2. in VOX
@@ -94,6 +117,7 @@ set(Hndl.gront, 'value', 2);
 vox('gront');
 before = waterfallwindows;
 d = get(Hndl.figureNumber, 'UserData');
+checkcontour('switched on with the last result', d);
 checkend('switched on with the last result', (1:size(d.out.h, 2))*1000/d.Fs, d.out.h);
 TMAX = 5;
 set(Hndl.DurationStr, 'string', '5');
@@ -104,7 +128,7 @@ check('one window for the last result and the next calculation', ...
 
 vox('closevox');
 if nfail == 0
-    fprintf('RESULT PASS waterfall: normalized parts, axes in Pa, colours in dB SPL, same results, final plot, Break, one window\n');
+    fprintf('RESULT PASS waterfall: normalized parts, axes in Pa, colours in dB SPL, same results, area function, final plot, Break, one window\n');
 else
     fprintf('RESULT FAIL %d checks failed\n', nfail);
     exit(1);
@@ -121,6 +145,7 @@ end
             isequal(on.out.h(end, :), reshape(on.y, 1, [])));
         inms = 1 + 999*(mode == 1 || strcmp(action, 'combicalc'));   % out.t in s
         checkend(label, inms*on.out.t, on.out.h);
+        checkcontour(label, on);
         on = calculate(1, 2000, action, true);
         checkend(sprintf('%s, Break after %d samples', label, size(on.out.h, 2)), inms*on.out.t, on.out.h);
     end
@@ -165,6 +190,41 @@ end
         drawnow;
         q = toc(q);
         check(sprintf('%s: final plot of %d samples, drawn in %.1f s', label, numel(tt), q), ok && q < 2);
+    end
+
+    function p = contourpatch
+        p = findobj(findobj(Hndl.voctractfig, 'Tag', 'areafunction'), 'Type', 'patch');
+    end
+
+    function checkcontour(label, d)
+        % stairs: cylinder i from i - 0.5 to i + 0.5, tubes: tube i from i to
+        % i + 1; areas and distances of the shape used in the calculation
+        q = contourpatch;
+        ok = isscalar(q) && isfield(d.out, 'shape') ...
+            && d.out.shape.centre == (get(Hndl.TractCalcMode, 'value') == 1);
+        nsec = 0;
+        if ok
+            nsec = size(d.out.h, 1) - 1;
+            if get(Hndl.TractCalcMode, 'value') == 2
+                tubes = d.tubes;
+            else
+                tubes = [d.spacing*ones(nsec, 1), d.radius(:), d.radius(:)];
+            end
+            h  = get(q, 'Parent');
+            xx = reshape(q.XData(2:end-1), [], nsec);
+            hh = reshape(q.YData(2:end-1), [], nsec);
+            zz = get(h, 'Position');
+            ww = get(Hndl.voctractfigplot, 'Position');
+            low = (1:nsec) - 0.5*d.out.shape.centre;
+            ok = max(abs(xx(1, :)' - 1e4*pi*tubes(:, 2).^2)) < 1e-9 ...
+                && max(abs(xx(end, :)' - 1e4*pi*tubes(:, 3).^2)) < 1e-9 ...
+                && max(abs(hh(1, :) - low)) < 1e-9 && max(abs(hh(end, :) - low - 1)) < 1e-9 ...
+                && isequal(get(h, 'YLim'), get(Hndl.voctractfigplot, 'YLim')) ...
+                && zz(1) + zz(3) < ww(1) - 0.03 ...
+                && abs(str2double(h.YTickLabel{end}) - 100*interp1(low([1:end end]) + [zeros(1, nsec) 1], ...
+                [0; cumsum(tubes(:, 1))], h.YTick(end))) < 0.05;
+        end
+        check(sprintf('%s: area function beside the curves, %d sections', label, nsec), ok);
     end
 
     function h = waterfallwindows
