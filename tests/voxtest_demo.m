@@ -6,11 +6,12 @@ function voxtest_demo(voxdir)
 %   Run it hidden (see runvoxtests).
 fprintf('MATLAB %s, show in %s\n', version, voxdir);
 cd(voxdir);
+here = cd;   % voxdir may be written with / instead of \
 before = list(voxdir);
 pics = [tempname '_voxdemo'];
 voxdemo(Language="de", Speed=20, Pictures=pics);
 n  = numel(dir(fullfile(pics, '*.png')));
-ok = n >= 4 && strcmp(cd, voxdir) && isequal(before, list(voxdir));
+ok = n >= 4 && strcmp(cd, here) && isequal(before, list(voxdir));
 vox('closevox');
 fprintf('%d pictures in %s, files unchanged: %d\n', n, pics, isequal(before, list(voxdir)));
 if ok
