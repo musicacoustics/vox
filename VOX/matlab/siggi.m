@@ -36,7 +36,9 @@ if ALONE
 end
 
 % initialisation ------------------------------------------------------
-BRK = 0;
+if ALONE   % combicalc calls this for every sample: its Break was lost here (#89)
+    BRK = 0;
+end
 
 foldcons;
 
@@ -115,7 +117,7 @@ for n = 1 : 1 : num_it
     end
 
     % dont know who breaks here....
-    if BRK == 1
+    if ALONE && BRK == 1   % combi: this sample is completed, combicalc stops then
         disp('stopping');
         break
     end
