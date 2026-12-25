@@ -252,7 +252,7 @@ if ~isempty(shape)
     rows = size(shape.tubes, 1) + 1;
 end
 ax = emptyaxes(struct('shape', shape, 'note', ''), rows);
-delete(findobj(Hndl.voctractfig, 'Type', 'colorbar'));
+delete(getappdata(Hndl.voctractfig, 'levelbar'));
 set(ax, 'XTick', [], 'ZTick', []);
 zlabel(ax, '');
 text(ax, 0.5, 0.5, 'Not calculated yet', 'Units', 'normalized', ...
@@ -277,8 +277,12 @@ end
 function ax = emptyaxes(w, rows)
 % axes without curves, with the names of the axes and the colour scale
 global Hndl %#ok<GVMIS> handles of all VOX windows
-delete(findobj(Hndl.voctractfig, 'Tag', 'pressureright'));
-delete(findobj(Hndl.voctractfig, 'Type', 'colorbar'));
+% The window keeps the handles of its parts. (findobj over the whole window
+% crashed MATLAB R2026a twice in the test of this plot, #87.)
+for part = {'pressureright', 'levelbar', 'areafunction'}
+    delete(getappdata(Hndl.voctractfig, part{1}));
+    setappdata(Hndl.voctractfig, part{1}, []);
+end
 ax = Hndl.voctractfigplot;
 cla(ax, 'reset');
 pos = [0.1 0.16 0.68 0.74];
@@ -301,7 +305,7 @@ zlabel(ax, 'p [Pa]', 'Rotation', 0, 'HorizontalAlignment', 'right');
 bar = colorbar(ax, 'Position', [0.92 0.16 0.015 0.74]);
 set(ax, 'Position', pos);
 ylabel(bar, 'Sound pressure level L [dB SPL]');
-delete(findobj(Hndl.voctractfig, 'Tag', 'areafunction'));
+setappdata(Hndl.voctractfig, 'levelbar', bar);
 contour(ax, w.shape, rows);
 end
 
@@ -325,7 +329,7 @@ area = 1e4*pi*(r(1, :) + part*(r(2, :) - r(1, :))).^2;   % [cm^2]
 ends = (1:n+1) - 0.5*shape.centre;         % heights of the ends of the sections
 high = ends(1:n) + part;
 dist = 100*[0; cumsum(shape.tubes(:, 1))]';   % their distances from the glottis [cm]
-h = findobj(get(ax, 'Parent'), 'Tag', 'areafunction');
+h = getappdata(get(ax, 'Parent'), 'areafunction');
 if isempty(h)
     pos  = get(ax, 'Position');
     unit = pos(4)/(cosd(85) + sind(85));
@@ -339,6 +343,7 @@ if isempty(h)
         'FaceColor', 0.8*get(ax, 'Color') + 0.2*line);
     xlabel(h, 'Area [cm^2]');
     ylabel(h, 'Distance from the glottis [cm]');
+    setappdata(get(ax, 'Parent'), 'areafunction', h);
 end
 if rows <= 12   % tubes: all ends
     ticks = dist;
@@ -369,13 +374,14 @@ function rightaxis(ax, scale)
 % The same axis for the right part. The axes have only one of them (left), so
 % this one is drawn by narrow axes beside the numbers of the positions, as
 % high as the left one is in view(0,85).
-h = findobj(get(ax, 'Parent'), 'Tag', 'pressureright');
+h = getappdata(get(ax, 'Parent'), 'pressureright');
 if isempty(h)
     pos = get(ax, 'Position');
     h = axes('Parent', get(ax, 'Parent'), 'Tag', 'pressureright', ...
         'Position', [pos(1)+1.06*pos(3), pos(2), 0.001, pos(4)*cosd(85)/(cosd(85)+sind(85))], ...
         'YAxisLocation', 'right', 'XTick', [], 'YLim', [-1 1], 'YTick', 1, ...
         'TickDir', 'out', 'Color', 'none', 'FontSize', get(ax, 'FontSize'));
+    setappdata(get(ax, 'Parent'), 'pressureright', h);
 end
 set(h, 'YTickLabel', sprintf('%.3g Pa', scale));
 end
