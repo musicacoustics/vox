@@ -67,7 +67,7 @@ if (voxfigflag('Deflection of masses',1) == 1)&(size(Hndl.plotmassrec11,2) == MA
         end
         set(Hndl.plotmassrec32e(1,i), 'XData', 1000*[ -xm(1,i)+dm/2, -xm(1,i)+dm/2], 'YData', 1000*[(i-1)*a, i*a],'Visible','on');
 
-        %opening
+        %opening (data of the phonovibrogram: voxvibrorow, called by siggi)
         if xm(1,i) -dm/2 < xv(1,i) -dv/2
             if xm(1,i)-dm/2 > 0
                 set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ 0, (i-1)*a, xm(1,i)-dm/2-(Infold.rmoffset(i)/10000), a], 'FaceColor', [1 0 0]);
@@ -75,7 +75,6 @@ if (voxfigflag('Deflection of masses',1) == 1)&(size(Hndl.plotmassrec11,2) == MA
             if xm(1,i)-dm/2 < 0
                set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ xm(1,i)-dm/2-(Infold.rmoffset(i)/10000), (i-1)*a, abs(xm(1,i)-dm/2-(Infold.rmoffset(i)/10000)), a], 'FaceColor', [0 0 1]);
             end            
-            VibroGramm(MassTimeStep, i) = xm(1,i)-dm/2-(Infold.rmoffset(i)/10000);
         else
             if xv(1,i)-dv/2 > 0
                 set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ 0, (i-1)*a, xv(1,i)-dv/2-(Infold.rvoffset(i)/10000), a], 'FaceColor', [0 1 0]);
@@ -83,7 +82,6 @@ if (voxfigflag('Deflection of masses',1) == 1)&(size(Hndl.plotmassrec11,2) == MA
             if xv(1,i)-dv/2 < 0
                set(Hndl.plotmassrec32f(2,i), 'Position',1000*[ xv(1,i)-dv/2+(Infold.rvoffset(i)/10000), (i-1)*a, abs(xv(1,i)-dv/2+(Infold.rvoffset(i)/10000)), a], 'FaceColor', [0 1 1]);               
             end
-            VibroGramm(MassTimeStep, i) = xv(1,i)-dv/2-(Infold.rvoffset(i)/10000);
         end
         if xm(2,i) -dm/2 < xv(2,i)-dv/2            
              if xm(2,i)-dm/2 > 0
@@ -92,7 +90,6 @@ if (voxfigflag('Deflection of masses',1) == 1)&(size(Hndl.plotmassrec11,2) == MA
              if xm(2,i)-dm/2 < 0
                set(Hndl.plotmassrec32g(2,i), 'Position',1000*[ xm(2,i)-dm/2-(Infold.rmoffset(i)/10000), (i+MAXM-1)*a, abs(xm(2,i)-dm/2-(Infold.rmoffset(i)/10000)), a], 'FaceColor', [0 0 1]);               
              end
-             VibroGramm(MassTimeStep, 2*MAXM-i+1) = xm(2,i)-dm/2-(Infold.rmoffset(i)/10000);
         else
              if xv(2,i)-dv/2 > 0
                 set(Hndl.plotmassrec32g(2,i), 'Position',1000*[ 0, (i+MAXM-1)*a, xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), a], 'FaceColor', [0 1 0]);                
@@ -100,13 +97,6 @@ if (voxfigflag('Deflection of masses',1) == 1)&(size(Hndl.plotmassrec11,2) == MA
              if xv(2,i)-dv/2 < 0
                set(Hndl.plotmassrec32g(2,i), 'Position',1000*[ xv(2,i)-dv/2-(Infold.rvoffset(i)/10000), (i+MAXM-1)*a, abs(xv(2,i)-dv/2-(Infold.rvoffset(i)/10000)), a], 'FaceColor', [0 1 1]);               
              end
-             VibroGramm(MassTimeStep, 2*MAXM-i+1) = xv(2,i)-dv/2-(Infold.rvoffset(i)/10000);
-        end
-        
-        if VibroGramm(MassTimeStep, i) + VibroGramm(MassTimeStep, 2*MAXM-i+1) < 0
-            DeltaVib=VibroGramm(MassTimeStep, i) + VibroGramm(MassTimeStep, 2*MAXM-i+1);
-            VibroGramm(MassTimeStep, i) = VibroGramm(MassTimeStep, i)- DeltaVib/2;
-            VibroGramm(MassTimeStep, 2*MAXM-i+1) = VibroGramm(MassTimeStep, 2*MAXM-i+1) - DeltaVib/2;
         end
     end
 

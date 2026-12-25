@@ -38,14 +38,16 @@ function fout = voxwaitbar(x, whichbar, varargin)
 
 % An update is shown at most about 25 times per second: the time loops call
 % this at every sample, and drawnow took most of their time (#77). Callbacks
-% (Break, Quit) run in drawnow as well, so they wait 40 ms at most.
-persistent lastfig tlast   % last bar and time since it was shown
-if nargin == 1 && x < 1 && ~isempty(lastfig) && ishghandle(lastfig) && toc(tlast) < 0.04
+% (Break, Quit) run in drawnow as well. The pause is twice the time of the
+% last update, at least 40 ms and at most 0.2 s (as in voxdrawdue).
+persistent lastfig tlast wait   % last bar, time since it was shown, pause [s]
+if nargin == 1 && x < 1 && ~isempty(lastfig) && ishghandle(lastfig) && toc(tlast) < wait
     if nargout==1,
         fout = lastfig;
     end
     return
 end
+tstart = tic;
 
 if nargin>=2
     if ischar(whichbar)
@@ -245,6 +247,7 @@ switch type
 end  % case
 drawnow;
 lastfig = f;
+wait    = min(0.2, max(0.04, 2*toc(tstart)));
 tlast   = tic;
 
 if nargout==1,
