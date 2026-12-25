@@ -80,17 +80,17 @@ voxtractvary('slide');
 [okshape, okline] = shape(3);
 check('slider: lip opening 3 cm^2, only the last 1 cm changed', okshape);
 check('slider: line of the area function follows', okline);
-set(S.h.lips, 'String', '1.5');
-voxtractvary('lips');
+set(S.h.value, 'String', '1.5');
+voxtractvary('value');
 [okshape, okline] = shape(1.5);
 check('field: lip opening 1.5 cm^2, line follows', okshape && okline);
-set(S.h.lips, 'String', '500');
-voxtractvary('lips');
+set(S.h.value, 'String', '500');
+voxtractvary('value');
 r = editorradius();
 check('field: limited to the scale, radius at most 40 mm', max(r) <= 0.0401);
-set(S.h.lips, 'String', 'abc');
-voxtractvary('lips');
-check('field: text is ignored', isequal(editorradius(), r) && ~strcmp(get(S.h.lips, 'String'), 'abc'));
+set(S.h.value, 'String', 'abc');
+voxtractvary('value');
+check('field: text is ignored', isequal(editorradius(), r) && ~strcmp(get(S.h.value, 'String'), 'abc'));
 
 % 5) search
 for model = 1:2
@@ -107,7 +107,7 @@ for model = 1:2
         S = voxtractvary('state');
         found = get(S.h.curvenow, 'YData');
         check(sprintf('model %d, aim %d: %.2f cm^2, value %.2f (original %.2f, best of the curve %.2f)', ...
-            model, aim, S.lipnow, found, before, max(S.ygrid)), found >= max(S.ygrid) - 0.01 && found >= before - 0.01);
+            model, aim, S.now, found, before, max(S.ygrid)), found >= max(S.ygrid) - 0.01 && found >= before - 0.01);
     end
 end
 set(Hndl.TractMod.Mode, 'Value', 1);
@@ -124,8 +124,8 @@ S  = voxtractvary('state');
 r1 = tractcalc(40);
 T  = voxtracttransfer(struct('radius', [r0.radius(:) r1.radius(:)], 'spacing', r1.spacing), f, options(Xi0, 1));
 dev = max(abs(spectrum(r1.y, r1.Fs, f)./spectrum(r0.y, r0.Fs, f) - T.mouth(:,2)./T.mouth(:,1)));
-check(sprintf('Tract Calc uses the shape found (%.2f cm^2), deviation %.1e', S.lipnow, dev), ...
-    dev < 1e-4 && abs(S.lipnow - 2.7) < 0.1 && max(abs(r1.radius(:) - r0.radius(:))) > 0.001);
+check(sprintf('Tract Calc uses the shape found (%.2f cm^2), deviation %.1e', S.now, dev), ...
+    dev < 1e-4 && abs(S.now - 2.7) < 0.1 && max(abs(r1.radius(:) - r0.radius(:))) > 0.001);
 
 % 7) other vowel, Combi
 choose(22);

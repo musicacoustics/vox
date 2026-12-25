@@ -12,6 +12,17 @@ function varargout = voxtractvary(action)
 %        highest level, most energy, or strongest peak at a target frequency
 %      - "Find maximum" sets the best lip opening, "Play" shows all of them,
 %        "Original shape" returns to the data of the vowel
+%   The button "Helmholtz" (#84) replaces the mouth cavity and the lips by a
+%   Helmholtz resonator at the end of the back part of the tract (green,
+%   lumped element, see voxhelmholtz). So three curves can be compared: the
+%   original data, the shape in the model of the editor, and the same back
+%   part with the resonator.
+%      - fields for volume V, length l and area A of the neck; a new value of
+%        the resonance frequency changes A
+%      - the popup menu "Vary" selects what the slider, the search and
+%        "Play" change: the lip opening of the shape, or A, l or V
+%      - "From shape" takes the resonator from the shape, "To shape" writes
+%        it as cylinder and neck into the shape
 %   The shape is that of the editor: Tract Calc and Combi use it.
 %   Levels: sound pressure in 1 m distance for the same glottal flow,
 %   relative to the maximum of the original shape within the range.
@@ -20,7 +31,7 @@ function varargout = voxtractvary(action)
 %   returns at once if the panel is closed or a calculation runs.
 %   S = VOXTRACTVARY('state') returns the state of the panel (for tests).
 %
-%   See also areas3, voxtracttransfer, voxcontrolapply.
+%   See also areas3, voxtracttransfer, voxhelmholtz, voxcontrolapply.
 
 global Hndl CALC %#ok<GVMIS>
 if ~isfield(Hndl, 'ModTractFig') || ~any(ishghandle(Hndl.ModTractFig))
@@ -52,18 +63,68 @@ switch action
         update(fig, S);
 
     case 'slide'                           % while moving: only the changed lines
-        setlips(fig, S, exp(get(S.h.slider, 'Value')), true);
+        setvalue(fig, S, exp(get(S.h.slider, 'Value')), true);
 
     case 'slider'
-        setlips(fig, S, exp(get(S.h.slider, 'Value')));
+        setvalue(fig, S, exp(get(S.h.slider, 'Value')));
 
-    case 'lips'
-        v = str2double(get(S.h.lips, 'String'));
+    case 'value'
+        v = str2double(get(S.h.value, 'String'));
         if isfinite(v) && v > 0
-            setlips(fig, S, min(max(v, S.lim(1)), S.lim(2)));
+            setvalue(fig, S, min(max(v, S.lim(1)), S.lim(2)));
         else
-            set(S.h.lips, 'String', sprintf('%.2f', S.lipnow));
+            set(S.h.value, 'String', sprintf('%.2f', S.now));
         end
+
+    case 'vary'
+        S.vary = get(S.h.vary, 'Value');
+        S.key  = [];
+        if S.vary > 1 && isempty(S.H)      % needs the resonator
+            S.H = voxhelmholtz('fit', S.radius, S.spacing);
+        end
+        update(fig, S);
+
+    case 'helmholtz'                       % on or off
+        if isempty(S.H)
+            S.H    = voxhelmholtz('fit', S.radius, S.spacing);
+            S.vary = 2;                    % its neck is varied and optimised
+        else
+            S.H    = [];
+            S.vary = 1;
+        end
+        S.key = [];
+        update(fig, S);
+
+    case 'fromshape'
+        S.H   = voxhelmholtz('fit', S.radius, S.spacing);
+        S.key = [];
+        update(fig, S);
+
+    case 'toshape'
+        data = get(Hndl.figureNumber, 'UserData');
+        data.radius = reshape(min(voxhelmholtz('shape', S.H, S.radius, S.spacing), 0.04), size(data.radius));
+        redraw(fig, S, data);
+
+    case 'resonator'                       % fields V, l, A
+        v = str2double(get([S.h.volume, S.h.length, S.h.area], 'String'));
+        if all(isfinite(v) & v(:) >= [0.1; 1; 0.01] & v(:) <= [500; 100; 50])
+            S.H.volume = 1e-6*v(1);
+            S.H.length = 1e-3*v(2);
+            S.H.area   = 1e-4*v(3);
+        end
+        S.key = [];
+        update(fig, S);
+
+    case 'tune'                            % field of the frequency
+        v = str2double(get(S.h.frequency, 'String'));
+        if isfinite(v) && v >= 50 && v <= 5000
+            H = voxhelmholtz('tune', S.H, v, S.opt.c, S.opt.radimp);
+            if H.area <= 50e-4
+                S.H = H;
+            end
+        end
+        S.key = [];
+        update(fig, S);
 
     case {'range', 'aim'}
         r = str2double({get(S.h.from, 'String'), get(S.h.to, 'String'), get(S.h.target, 'String')});
@@ -86,18 +147,18 @@ switch action
         if aimvalue(S, best) < y(k)    % maximum at the end of the scale
             best = x(k);
         end
-        setlips(fig, S, best);
+        setvalue(fig, S, best);
 
     case 'play'
-        now0 = S.lipnow;
+        now0 = S.now;
         for v = [S.xgrid, fliplr(S.xgrid)]
             if ~ishghandle(fig) || isempty(getappdata(fig, 'voxtractvary'))
                 return                     % closed meanwhile
             end
-            setlips(fig, getappdata(fig, 'voxtractvary'), v, true);
+            setvalue(fig, getappdata(fig, 'voxtractvary'), v, true);
             pause(0.02);
         end
-        setlips(fig, getappdata(fig, 'voxtractvary'), now0);
+        setvalue(fig, getappdata(fig, 'voxtractvary'), now0);
 
     case 'original'
         data = get(Hndl.figureNumber, 'UserData');
@@ -107,6 +168,24 @@ end
 end
 
 % -------------------------------------------------------------------------
+function setvalue(fig, S, value, varargin)
+% new value of what is varied, in the unit of the slider
+if S.vary == 1
+    setlips(fig, S, value, varargin{:});
+else
+    S.H = withvalue(S, value);
+    update(fig, S);
+end
+end
+
+function H = withvalue(S, value)
+% resonator with other values (cm^2, mm or cm^3) of the varied property
+H = S.H;
+names = {'area', 'length', 'volume'};
+units = [1e-4, 1e-3, 1e-6];
+H.(names{S.vary-1}) = units(S.vary-1)*value(:).';
+end
+
 function setlips(fig, S, lipsarea, fast)
 % lip opening [cm^2]: scales the last 1 cm of the shape in the editor
 global Hndl %#ok<GVMIS>
@@ -173,10 +252,32 @@ else
 end
 end
 
+function T = transferresonator(S, H, f, damping)
+% the same for the back part of the shape with the resonators H (rows)
+opt = S.opt;
+if nargin > 3
+    opt.damping = damping;
+end
+back = S.radius(1:H.back);
+if S.tubes
+    nodes = areaintpol(back, S.maxsegments, S.maxdevlimit);
+    geo   = struct('tubes', radiusconvert(back, S.spacing, nodes));
+else
+    geo   = struct('radius', back, 'spacing', S.spacing);
+end
+geo.helmholtz = H;
+T = getfield(voxtracttransfer(geo, f, opt), 'far');
+end
+
 function [x, y] = levelcurve(S, x)
-% aim of the search over the lip opening x [cm^2]
+% aim of the search over the varied property x
 f = (S.range(1):10:S.range(2))';
-L = 20*log10(abs(transfer(S, withlips(S, x), f))) - S.ref;
+if S.vary == 1
+    T = transfer(S, withlips(S, x), f);
+else
+    T = transferresonator(S, withvalue(S, x), f);
+end
+L = 20*log10(abs(T)) - S.ref;
 switch S.aim
     case 1                                 % highest level
         y = max(L, [], 1);
@@ -205,8 +306,13 @@ end
 
 function F = resonances(S, radius)
 % resonances below 5 kHz: maxima with small wall losses
+% (radius: shape, or resonator at the end of the back part)
 f = (100:4:5000)';
-L = abs(transfer(S, radius, f, S.opt.damping/10));
+if isstruct(radius)
+    L = abs(transferresonator(S, radius, f, S.opt.damping/10));
+else
+    L = abs(transfer(S, radius, f, S.opt.damping/10));
+end
 k = find(L(2:end-1) > L(1:end-2) & L(2:end-1) >= L(3:end)) + 1;
 F = f(k(1:min(4, numel(k)))).';
 end
@@ -219,7 +325,7 @@ data = get(Hndl.figureNumber, 'UserData');
 mode = get(Hndl.TractMod.Mode, 'Value');
 p    = data.properties;
 key  = {data.radius(:), data.spacing, mode, p.damping, p.radimp, p.maxsegments, ...
-    p.maxdevlimit, S.range, S.target, S.aim};
+    p.maxdevlimit, S.range, S.target, S.aim, S.vary, S.H};
 if isequal(key, S.key)
     return
 end
@@ -247,6 +353,10 @@ if S.tubes
 end
 S.original = original;
 if newvowel
+    if ~isempty(S.H)
+        S.H      = voxhelmholtz('fit', S.radius, S.spacing);
+        S.key{12} = S.H;
+    end
     F = resonances(O, original);
     if numel(F) > 1                        % range around the second resonance
         S.range  = min(max(50*round(F(2)*[0.8 1.25]/50), 50), 5000);
@@ -277,41 +387,96 @@ Lr  = 20*log10(abs(transfer(S, S.radius, fr))) - S.ref;
 set(S.h.now, 'XData', f, 'YData', L);
 set(S.h.peak, 'XData', fr(k), 'YData', peak);
 set(S.h.rangearea, 'XData', S.range([1 2 2 1]), 'YData', [-45 -45 25 25]);
-set(S.h.title, 'String', sprintf('Maximum in the range: %.0f Hz, %+.1f dB', peakfrequency(fr, Lr), peak));
+set(S.h.title, 'String', sprintf('now: %.0f Hz, %+.1f dB', peakfrequency(fr, Lr), peak));
 
-% lip opening
+% resonator at the end of the back part
+on = ~isempty(S.H);
+if on
+    LH = 20*log10(abs(transferresonator(S, S.H, f))) - S.ref;
+    LR = 20*log10(abs(transferresonator(S, S.H, fr))) - S.ref;
+    set(S.h.withresonator, 'XData', f, 'YData', LH);
+    set(S.h.title2, 'String', sprintf('with Helmholtz resonator: %.0f Hz, %+.1f dB', peakfrequency(fr, LR), max(LR)));
+    set(S.h.volume, 'String', sprintf('%.1f', 1e6*S.H.volume));
+    set(S.h.length, 'String', sprintf('%.1f', 1e3*S.H.length));
+    set(S.h.area, 'String', sprintf('%.2f', 1e4*S.H.area));
+    set(S.h.frequency, 'String', sprintf('%.0f', voxhelmholtz('frequency', S.H, c, p.radimp)));
+end
+voxsetchanged(S.h.withresonator, 'Visible', onoff(on));
+voxsetchanged(S.h.title2, 'Visible', onoff(on));
+voxsetchanged(S.h.helmholtz, 'Value', double(on));
+for h = [S.h.volume, S.h.length, S.h.area, S.h.frequency, S.h.fromshape, S.h.toshape]
+    voxsetchanged(h, 'Enable', onoff(on));
+end
+
+% lip opening, or property of the resonator: value now, limits
 S.lipnow = 1e4*pi*S.radius(end)^2;
 liporig  = 1e4*pi*original(end)^2;
-S.lim    = [0.1, max(10, 1.5*liporig)];
 idx      = lipindex(numel(S.radius), S.spacing);
-S.lim(2) = min(S.lim(2), 1e4*pi*(0.04*S.radius(end)/max(S.radius(idx)))^2);  % 40 mm as in areas3
+switch S.vary
+    case 1
+        S.now = S.lipnow;
+        S.lim = [0.1, max(10, 1.5*liporig)];
+        S.lim(2) = min(S.lim(2), 1e4*pi*(0.04*S.radius(end)/max(S.radius(idx)))^2);  % 40 mm as in areas3
+    case 2
+        S.now = 1e4*S.H.area;
+        S.lim = [0.1, max(10, 1.5*liporig)];
+    case 3
+        S.now = 1e3*S.H.length;
+        S.lim = [2, 30];
+    otherwise
+        S.now = 1e6*S.H.volume;
+        S.lim = [1, 100];
+end
 S.xgrid  = exp(linspace(log(S.lim(1)), log(S.lim(2)), 41));
-ckey = [{round(withlips(S, 1), 9), S.xgrid, S.aim, S.target, mode}, S.originalkey, key(4:7)];
-if ~isequal(ckey, S.curvekey)              % the curve is the same for all lip openings
+if S.vary == 1                             % the curve is the same for all values
+    fixed = round(withlips(S, 1), 9);
+else
+    fixed = {S.radius, withvalue(S, 1)};
+end
+ckey = [{fixed, S.xgrid, S.aim, S.target, mode, S.vary}, S.originalkey, key(4:7)];
+if ~isequal(ckey, S.curvekey)
     S.curvekey = ckey;
     [~, S.ygrid] = levelcurve(S, S.xgrid);
-    set(S.h.curve, 'XData', S.xgrid, 'YData', S.ygrid);
+    colors = {get(S.h.now, 'Color'), get(S.h.withresonator, 'Color')};
+    set(S.h.curve, 'XData', S.xgrid, 'YData', S.ygrid, 'Color', colors{1 + (S.vary > 1)});
 end
 y    = S.ygrid;
-ynow = aimvalue(S, S.lipnow);
-set(S.h.curvenow, 'XData', S.lipnow, 'YData', ynow);
+ynow = aimvalue(S, S.now);
+set(S.h.curvenow, 'XData', S.now, 'YData', ynow);
 labels = {'Level [dB]', 'Energy [dB]', '- |peak - target| [Hz]'};
-span = max([max(y) - min(y), 1]);
+units  = {'Lip opening [cm^2]', 'Area A of the neck [cm^2]', 'Length l of the neck [mm]', 'Volume V [cm^3]'};
 voxsetchanged(get(S.h.axcurve, 'YLabel'), 'String', labels{S.aim});
-voxsetchanged(S.h.axcurve, 'XLim', S.lim, 'YLim', [max(min(y), max(y) - 40*(S.aim < 3) - 1e6*(S.aim > 2)) - 0.05*span, max(y) + 0.1*span]);
+voxsetchanged(get(S.h.axcurve, 'XLabel'), 'String', units{S.vary});
+span = max(max(y) - min(y), 1);
+voxsetchanged(S.h.axcurve, 'XLim', S.lim, 'YLim', [min(y) - 0.05*span, max(y) + 0.1*span]);
 set(S.h.slider, 'Min', log(S.lim(1)), 'Max', log(S.lim(2)), ...
-    'Value', min(max(log(S.lipnow), log(S.lim(1))), log(S.lim(2))));
-set(S.h.lips, 'String', sprintf('%.2f', S.lipnow));
+    'Value', min(max(log(S.now), log(S.lim(1))), log(S.lim(2))));
+set(S.h.value, 'String', sprintf('%.2f', S.now));
+voxsetchanged(S.h.vary, 'Value', S.vary);
 voxsetchanged(S.h.target, 'Enable', onoff(S.aim == 3));
-set(S.h.list, 'String', { ...
-    ['original' sprintf('%6d', S.originalres) ' Hz'], ...
-    ['now     ' sprintf('%6d', resonances(S, S.radius)) ' Hz']});
+list = {['original' sprintf('%6d', S.originalres) ' Hz'], ...
+    ['now     ' sprintf('%6d', resonances(S, S.radius)) ' Hz']};
+if on
+    list{3} = ['Helmh.  ' sprintf('%6d', resonances(S, S.H)) ' Hz'];
+end
+set(S.h.list, 'String', list);
 
 % area function: original data and lips
 [xo, yo] = steps(original, S.spacing, 1);
 voxsetchanged(S.h.areaoriginal, 'XData', xo, 'YData', yo);
 [xl, yl] = steps(S.radius, S.spacing, idx(1));
 set(S.h.arealips, 'XData', xl, 'YData', yl);
+if on                                      % cavity and neck of the resonator
+    x0 = 1000*S.H.back*S.spacing;
+    x1 = x0 + 1000*S.H.cavity;
+    x2 = x1 + 1000*S.H.length;
+    rc = 1000*sqrt(S.H.volume/S.H.cavity/pi);
+    rn = 1000*sqrt(S.H.area/pi);
+    set(S.h.arearesonator, 'XData', [x0 x0 x1 x1 x2 x2], 'YData', [0 rc rc rn rn 0]);
+    limits = [max(1000*numel(S.radius)*S.spacing, x2), max([yo(:); 1000*S.radius; rc; rn]) + 1];
+    voxsetchanged(Hndl.TractMod.areafunc, 'XLim', [0 limits(1)], 'YLim', [0 limits(2)]);
+end
+voxsetchanged(S.h.arearesonator, 'Visible', onoff(on));
 setappdata(fig, 'voxtractvary', S);
 drawnow limitrate
 end
@@ -331,7 +496,7 @@ function openpanel(fig)
 global Hndl %#ok<GVMIS>
 S.position = get(fig, 'Position');
 w = min(2*S.position(3), 1);
-h = min(1.4*S.position(4), 0.85);
+h = min(1.6*S.position(4), 0.85);
 set(fig, 'Position', [max(min(S.position(1), 1 - w), 0), ...
     min(max(S.position(2) + S.position(4) - h, 0.06), 0.92 - h), w, h]);
 S.opened = get(fig, 'Position');
@@ -343,48 +508,73 @@ old = findobj(allchild(fig), 'flat', 'Type', 'axes', '-or', 'Type', 'uicontrol')
 set(flipud(old), 'Parent', S.h.left);      % keeps the frame behind its controls
 
 blue = [0.145 0.490 0.878];  orange = [0.957 0.447 0.188];  grey = [0.65 0.65 0.65];
+green = [0 0.65 0.53];
 P  = S.h.right;
-ax = axes('Parent', P, 'Position', [0.10 0.60 0.86 0.32], 'Box', 'off', 'NextPlot', 'add', ...
+ax = axes('Parent', P, 'Position', [0.10 0.64 0.86 0.33], 'Box', 'off', 'NextPlot', 'add', ...
     'XLim', [0 5000], 'YLim', [-45 25], 'YGrid', 'on', 'HandleVisibility', 'off');   % fixed: changes of the level stay visible
 S.h.axtransfer = ax;
 S.h.rangearea = patch(ax, [0 1 1 0], [0 0 1 1], grey, 'FaceAlpha', 0.2, 'EdgeColor', 'none');
 S.h.original  = line(ax, 0, 0, 'Color', grey, 'LineWidth', 1.5);
 S.h.now       = line(ax, 0, 0, 'Color', blue, 'LineWidth', 1.5);
+S.h.withresonator = line(ax, 0, 0, 'Color', green, 'LineWidth', 1.5, 'Visible', 'off');
 S.h.peak      = line(ax, 0, 0, 'Color', blue, 'LineStyle', 'none', 'Marker', 'o', 'MarkerFaceColor', blue);
-S.h.title     = text(ax, 100, 21, '', 'FontWeight', 'bold');   % no title and legend: they are slow
+S.h.title     = text(ax, 100, 21, '', 'Color', blue, 'FontWeight', 'bold');   % no title and legend: they are slow
+S.h.title2    = text(ax, 100, 14, '', 'Color', green, 'FontWeight', 'bold', 'Visible', 'off');
 text(ax, 4950, 21, 'original data', 'Color', grey, 'HorizontalAlignment', 'right');
-text(ax, 4100, 21, 'now', 'Color', blue, 'HorizontalAlignment', 'right');
 xlabel(ax, 'Frequency [Hz]');
 ylabel(ax, 'Level in 1 m [dB]');
 
-ax = axes('Parent', P, 'Position', [0.10 0.33 0.50 0.15], 'Box', 'off', 'NextPlot', 'add', ...
-    'XScale', 'log', 'XTick', [0.1 0.2 0.5 1 2 5 10 20], 'YGrid', 'on', 'HandleVisibility', 'off');
+ax = axes('Parent', P, 'Position', [0.10 0.415 0.50 0.125], 'Box', 'off', 'NextPlot', 'add', ...
+    'XScale', 'log', 'XTick', [0.1 0.2 0.5 1 2 5 10 20 50 100], 'YGrid', 'on', 'HandleVisibility', 'off');
 S.h.axcurve  = ax;
 S.h.curve    = line(ax, 1, 0, 'Color', blue, 'LineWidth', 1.5);
 S.h.curvenow = line(ax, 1, 0, 'Color', orange, 'LineStyle', 'none', 'Marker', 'o', 'MarkerFaceColor', orange);
-xlabel(ax, 'Lip opening [cm^2]');
 
-S.h.list = control(P, 'text', [0.62 0.34 0.38 0.12], '', '', 'list');
+S.h.list = control(P, 'text', [0.62 0.41 0.38 0.14], '', '', 'list');
 set(S.h.list, 'HorizontalAlignment', 'left', 'FontName', 'FixedWidth');
-control(P, 'text', [0.02 0.16 0.16 0.05], 'Lip opening', '', '');
-S.h.slider = control(P, 'slider', [0.18 0.165 0.42 0.045], '', 'slider', 'slider');
-set(S.h.slider, 'TooltipString', 'Scales the last 1 cm of the vocal tract');
+
+% rows of controls, from the top
+y = 0.265;
+S.h.helmholtz = control(P, 'togglebutton', [0.02 y 0.15 0.05], 'Helmholtz', 'helmholtz', 'helmholtz');
+set(S.h.helmholtz, 'TooltipString', 'Mouth cavity and lips as Helmholtz resonator');
+control(P, 'text', [0.18 y 0.04 0.04], 'V =', '', '');
+S.h.volume = control(P, 'edit', [0.22 y 0.08 0.05], '', 'resonator', 'volume');
+control(P, 'text', [0.30 y 0.07 0.04], 'cm³   l =', '', '');
+S.h.length = control(P, 'edit', [0.37 y 0.08 0.05], '', 'resonator', 'length');
+control(P, 'text', [0.45 y 0.07 0.04], 'mm   A =', '', '');
+S.h.area = control(P, 'edit', [0.52 y 0.08 0.05], '', 'resonator', 'area');
+control(P, 'text', [0.60 y 0.07 0.04], 'cm²   f =', '', '');
+S.h.frequency = control(P, 'edit', [0.67 y 0.08 0.05], '', 'tune', 'frequency');
+set(S.h.frequency, 'TooltipString', 'Resonance frequency; a new value changes the area A of the neck');
+control(P, 'text', [0.75 y 0.04 0.04], 'Hz', '', '');
+S.h.fromshape = control(P, 'pushbutton', [0.79 y 0.105 0.05], 'From shape', 'fromshape', 'fromshape');
+S.h.toshape = control(P, 'pushbutton', [0.895 y 0.095 0.05], 'To shape', 'toshape', 'toshape');
+set(S.h.fromshape, 'TooltipString', 'V, l and A from the area function');
+set(S.h.toshape, 'TooltipString', 'Writes the resonator into the area function, for Tract Calc and Combi');
+y = 0.185;
+control(P, 'text', [0.02 y 0.06 0.04], 'Vary', '', '');
+S.h.vary = control(P, 'popup', [0.08 y 0.20 0.05], ...
+    {'lip opening', 'Helmholtz: A', 'Helmholtz: l', 'Helmholtz: V'}, 'vary', 'vary');
+S.h.slider = control(P, 'slider', [0.30 y+0.005 0.50 0.045], '', 'slider', 'slider');
+set(S.h.slider, 'TooltipString', 'Lip opening: scales the last 1 cm of the vocal tract');
 addlistener(S.h.slider, 'ContinuousValueChange', @(~, ~) voxtractvary('slide'));
-S.h.lips = control(P, 'edit', [0.62 0.16 0.10 0.05], '', 'lips', 'lips');
-control(P, 'text', [0.72 0.16 0.07 0.05], 'cm²', '', '');
-control(P, 'text', [0.02 0.09 0.16 0.05], 'Search', '', '');
-S.h.aim = control(P, 'popup', [0.18 0.09 0.24 0.05], {'highest level', 'most energy', 'peak at target'}, 'aim', 'aim');
-control(P, 'text', [0.42 0.09 0.05 0.05], 'in', '', '');
-S.h.from = control(P, 'edit', [0.47 0.09 0.09 0.05], '1500', 'range', 'from');
-control(P, 'text', [0.56 0.09 0.03 0.05], '-', '', '');
-S.h.to   = control(P, 'edit', [0.59 0.09 0.09 0.05], '2500', 'range', 'to');
-control(P, 'text', [0.68 0.09 0.17 0.05], 'Hz, target', '', '');
-S.h.target = control(P, 'edit', [0.85 0.09 0.09 0.05], '2000', 'range', 'target');
-S.h.find = control(P, 'pushbutton', [0.18 0.02 0.22 0.055], 'Find maximum', 'find', 'find');
-set(S.h.find, 'TooltipString', 'Best lip opening for the chosen aim');
-S.h.play = control(P, 'pushbutton', [0.42 0.02 0.14 0.055], 'Play', 'play', 'play');
-set(S.h.play, 'TooltipString', 'Shows all lip openings');
-S.h.reset = control(P, 'pushbutton', [0.58 0.02 0.22 0.055], 'Original shape', 'original', 'original');
+S.h.value = control(P, 'edit', [0.82 y 0.12 0.05], '', 'value', 'value');
+y = 0.105;
+control(P, 'text', [0.02 y 0.06 0.04], 'Aim', '', '');
+S.h.aim = control(P, 'popup', [0.08 y 0.20 0.05], {'highest level', 'most energy', 'peak at target'}, 'aim', 'aim');
+control(P, 'text', [0.28 y 0.07 0.04], 'from', '', '');
+S.h.from = control(P, 'edit', [0.35 y 0.09 0.05], '1500', 'range', 'from');
+control(P, 'text', [0.44 y 0.05 0.04], 'to', '', '');
+S.h.to   = control(P, 'edit', [0.49 y 0.09 0.05], '2500', 'range', 'to');
+control(P, 'text', [0.58 y 0.16 0.04], 'Hz,   target', '', '');
+S.h.target = control(P, 'edit', [0.74 y 0.09 0.05], '2000', 'range', 'target');
+control(P, 'text', [0.83 y 0.05 0.04], 'Hz', '', '');
+y = 0.02;
+S.h.find = control(P, 'pushbutton', [0.08 y 0.24 0.06], 'Find maximum', 'find', 'find');
+set(S.h.find, 'TooltipString', 'Best value for the chosen aim');
+S.h.play = control(P, 'pushbutton', [0.35 y 0.16 0.06], 'Play', 'play', 'play');
+set(S.h.play, 'TooltipString', 'Shows all values');
+S.h.reset = control(P, 'pushbutton', [0.54 y 0.24 0.06], 'Original shape', 'original', 'original');
 set(S.h.reset, 'TooltipString', 'Area function of the vowel, all changes are lost');
 
 area = Hndl.TractMod.areafunc;
@@ -392,11 +582,14 @@ S.h.areaoriginal = line(area, 0, 0, 'Color', grey, 'LineWidth', 1, 'HitTest', 'o
     'PickableParts', 'none', 'HandleVisibility', 'off');
 S.h.arealips = line(area, 0, 0, 'Color', orange, 'LineWidth', 2.5, 'HitTest', 'off', ...
     'PickableParts', 'none', 'HandleVisibility', 'off');
+S.h.arearesonator = line(area, 0, 0, 'Color', green, 'LineWidth', 1.5, 'HitTest', 'off', ...
+    'PickableParts', 'none', 'HandleVisibility', 'off', 'Visible', 'off');
 uistack(S.h.areaoriginal, 'bottom');
 set(fig, 'CurrentAxes', area);             % areas3 draws the tubes into gca
 
 S.key = [];  S.original = [];  S.originalkey = [];  S.curvekey = [];  S.user = false;
-S.range = [1500 2500];  S.target = 2000;  S.aim = 1;  S.lipnow = 1;  S.color = 1;  S.tubes = false;
+S.range = [1500 2500];  S.target = 2000;  S.aim = 1;  S.now = 1;  S.color = 1;
+S.tubes = false;  S.vary = 1;  S.H = [];
 setappdata(fig, 'voxtractvary', S);
 end
 
@@ -413,7 +606,7 @@ end
 function closepanel(fig, S)
 % editor as before
 set(get(S.h.left, 'Children'), 'Parent', fig);
-delete([S.h.left, S.h.right, S.h.areaoriginal, S.h.arealips]);
+delete([S.h.left, S.h.right, S.h.areaoriginal, S.h.arealips, S.h.arearesonator]);
 pos = get(fig, 'Position');
 set(fig, 'Position', [S.position(1:2) + pos(1:2) - S.opened(1:2), S.position(3:4)]);   % + movement by the user
 rmappdata(fig, 'voxtractvary');

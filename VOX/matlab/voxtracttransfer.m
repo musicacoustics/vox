@@ -7,6 +7,11 @@ function T = voxtracttransfer(geo, f, opt)
 %                                matrix holds one shape per column
 %      GEO.tubes                 cones, one row [length, left radius, right
 %                                radius] per tube, see radiusconvert [m]
+%   With GEO.helmholtz (volume, length, area and cavity, see voxhelmholtz) GEO
+%   describes only the part behind the mouth cavity; the mouth is a Helmholtz
+%   resonator at its end (#84): compliance of the volume, mass of the neck,
+%   radiation of the model, the wall losses of the model. The four values can
+%   be rows, one resonator per column.
 %   OPT has the fields
 %      damping   stairs: loss per cylinder (Xi0), tubes: viscothermal
 %                constant (XI), as data.properties.damping
@@ -27,19 +32,21 @@ function T = voxtracttransfer(geo, f, opt)
 %   tubes are cones with spherical waves (transfer matrices) and the wall
 %   losses of ctim2.
 %
-%   See also voctract, ctim2, voxtractvary.
+%   See also voctract, ctim2, voxtractvary, voxhelmholtz.
 
 f = f(:);
 if isfield(geo, 'tubes')
-    T = tubes(geo.tubes, f, opt);
+    T = tubes(geo, f, opt);
 else
-    T = stairsmodel(geo.radius, geo.spacing, f, opt);
+    T = stairsmodel(geo, f, opt);
 end
 end
 
 % -------------------------------------------------------------------------
-function T = stairsmodel(radius, spacing, f, opt)
+function T = stairsmodel(geo, f, opt)
 % From the lips to the glottis: u outgoing, v ingoing wave of a cylinder
+radius  = geo.radius;
+spacing = geo.spacing;
 if isvector(radius)
     radius = radius(:);
 end
@@ -48,12 +55,24 @@ Fs = round(opt.c/spacing);              % as in voctract
 q  = exp(-2j*pi*f/Fs);
 d  = (1 - opt.damping)*q;               % one step with wall loss
 S  = pi*radius.^2;
-[Rend, Tend] = stairsend(radius(n,:), Fs, q, opt);
-
-u = ones(numel(f), size(radius, 2));
-v = q.*Rend;
-mouth = Tend + v;                       % voctract: pressure at the lips
-flow  = (1 - Rend).*S(n,:)/(opt.rho*opt.c);
+if isfield(geo, 'helmholtz')
+    H     = geo.helmholtz;
+    loss  = -log(1 - opt.damping)*opt.c/spacing;       % per second
+    Rneck = tubesend(sqrt(H.area/pi), 2j*pi*max(f, 1e-3), opt);
+    [Z, ratio, Zrad] = resonator(H, f, loss, loss, Rneck, opt);
+    Z0    = opt.rho*opt.c/S(n,:);
+    Rend  = (Z - Z0)./(Z + Z0);
+    u     = ones(size(Rend));
+    v     = d.*Rend;
+    flow  = (1 - Rend)/Z0.*ratio;
+    mouth = flow.*Zrad;
+else
+    [Rend, Tend] = stairsend(radius(n,:), Fs, q, opt);
+    u = ones(numel(f), size(radius, 2));
+    v = q.*Rend;
+    mouth = Tend + v;                   % voctract: pressure at the lips
+    flow  = (1 - Rend).*S(n,:)/(opt.rho*opt.c);
+end
 for i = n:-1:2
     r  = (S(i-1,:) - S(i,:))./(S(i-1,:) + S(i,:));
     u1 = (u./d + r.*v)./(1 + r);
@@ -98,7 +117,21 @@ H = polyval(fliplr(h(1:end/2)), q);
 end
 
 % -------------------------------------------------------------------------
-function T = tubes(tub, f, opt)
+function [Z, ratio, Zrad] = resonator(H, f, losscavity, lossneck, R, opt)
+% impedance Z at the entrance of the cavity, flow of the neck / flow into
+% the cavity, radiation impedance; the losses replace s by s + loss, as for
+% waves in a tube
+s     = 2j*pi*max(f, 1e-3);
+Zrad  = opt.rho*opt.c./H.area.*(1 + R)./(1 - R);
+Zneck = (s + lossneck).*opt.rho.*H.length./H.area + Zrad;
+Y     = (s + losscavity).*H.volume/(opt.rho*opt.c^2);
+Z     = 1./(Y + 1./Zneck);
+ratio = Z./Zneck;
+end
+
+% -------------------------------------------------------------------------
+function T = tubes(geo, f, opt)
+tub = geo.tubes;
 s = 2j*pi*max(f, 1e-3);
 A = 1;  B = 0;  C = 0;  D = 1;          % [p; U] left = [A B; C D]*[p; U] right
 for i = 1:size(tub, 1)
@@ -116,16 +149,30 @@ for i = 1:size(tub, 1)
     d1 = Y1/r1.*(g*b1 + r2*ch./Y2);
     [A, B, C, D] = deal(A.*a1 + B.*c1, A.*b1 + B.*d1, C.*a1 + D.*c1, C.*b1 + D.*d1);
 end
-rend = tub(end,3);
+if isfield(geo, 'helmholtz')
+    H    = geo.helmholtz;
+    loss = @(r) opt.damping*sqrt(s)./(sqrt(2)*r*sqrt(opt.c));
+    [Z, inneck, Zrad] = resonator(H, f, loss(sqrt(H.volume./H.cavity/pi)), ...
+        loss(sqrt(H.area/pi)), tubesend(sqrt(H.area/pi), s, opt), opt);
+else
+    rend = tub(end,3);
+    R    = tubesend(rend, s, opt);
+    Z    = opt.rho*opt.c/(pi*rend^2)*(1 + R)./(1 - R);
+    Zrad = Z;
+    inneck = 1;
+end
+ratio = inneck./(C.*Z + D);             % flow at the lips / flow at the glottis
+T.mouth = pi*tub(1,2)^2*ratio.*Zrad;
+T.far   = s*opt.rho/(4*pi).*ratio;
+end
+
+function R = tubesend(r, s, opt)
+% reflection of the lips with radius r
 if opt.radimp == 2
-    kd = 2*abs(s)/opt.c*rend;
+    kd = 2*abs(s)/opt.c.*r;
     z  = 1 - 2*besselj(1, kd)./kd + 2j*mstruv(kd)./kd;
     R  = (z - 1)./(z + 1);
 else
-    R  = -1./(1 + s*2*rend/opt.c);
+    R  = -1./(1 + s*2.*r/opt.c);
 end
-Z     = opt.rho*opt.c/(pi*rend^2)*(1 + R)./(1 - R);
-ratio = 1./(C.*Z + D);                  % flow at the lips / flow at the glottis
-T.mouth = pi*tub(1,2)^2*ratio.*Z;
-T.far   = s*opt.rho/(4*pi).*ratio;
 end
