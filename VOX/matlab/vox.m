@@ -554,6 +554,9 @@ switch action
     case 'refreshPopup'
         SD_NAMES(2,9:end) = ' ';
         vowel = get(Hndl.VOWEL,'value');
+        if ischar(filename) && startsWith(filename, {'out_c', 'outmc'})
+            filename = '';   % vox('input') would keep the vowel of the loaded combi file
+        end
         data  = get(Hndl.figureNumber, 'UserData');
         vowelstring = get(Hndl.VOWEL, 'string');
         vowelname   = vowelstring(vowel, 2:3);
@@ -946,25 +949,14 @@ switch action
         % TRACTGRON callback.
     case 'gront'   % 0: no graphics, 1: waterfall, 2: pressure vs tractlength
         GRONT = get(Hndl.gront,'value')-1;
-        data  = get(Hndl.figureNumber, 'UserData');
         if (GRONT ==  1 || GRONT ==  3) && ~CALC
-            % show the waterfall of the last tract result in the window that the
-            % next tract calculation uses as well (there were two windows, #77);
-            % without a result it is opened by the calculation
-            haspressures = isfield(data, 'out') && isfield(data.out, 'h');
-            if haspressures && isfield(data.out, 'out_vf_voc_vek')
-                % combi results of older versions contain the pressures of an
-                % earlier Tract Calc; the last row is the signal at the mouth
-                haspressures = isequal(data.out.h(end,:), reshape(data.y, 1, []));
-            end
-            if haspressures
-                try
-                    voxwaterfall('result', data);
-                catch err
-                    warning('Waterfall plot not possible: %s', err.message);
-                end
-            else
-                disp('Waterfall: this result has no pressures along the tract; they are drawn during the next calculation.');
+            % show the area function and the last tract result in the window
+            % that the next tract calculation uses as well (there were two
+            % windows, #77); also without a result (#87)
+            try
+                voxwaterfall('show', true);
+            catch err
+                warning('Waterfall plot not possible: %s', err.message);
             end
         elseif GRONT ==  2 % nothing?
         elseif GRONT ==  0 % close graphics window
@@ -1104,6 +1096,9 @@ switch action
         % like all others.)
 
         if ((value == 1)|(value == 2)|(value == 4)) & ~IMPORT    % fold, tract or combi signal
+            if value ~= 1 && isfield(data, 'out')
+                data = rmfield(data, 'out');   % of the previous vowel (#87)
+            end
             % Load file, if available. Otherwise, give empty plot and message in title
             if value == 4
                 file = combiname;   % may be longer than SD_NAMES (control file)
@@ -1505,6 +1500,15 @@ switch action
                 %foldmod('defaults');%mo
             end
         end;
+
+        if (GRONT ==  1 || GRONT ==  3) && ~CALC && value <= 4
+            % the window of the waterfall plot shows the same vowel (#87)
+            try
+                voxwaterfall('show', false);
+            catch err
+                warning('Waterfall plot not possible: %s', err.message);
+            end
+        end
 
         try   % refresh ModTract window
             get(Hndl.ModTractFig, 'UserData');
