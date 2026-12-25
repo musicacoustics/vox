@@ -519,6 +519,9 @@ switch action
             if get(Hndl.INPUT, 'value') ~=  3 % if not conv. view
                 set(Hndl.INPUT, 'value', 1); % switch to fold view
             end;
+            % vox('break') sets CALC to 0; vox('input') would then clear the signal
+            % window (GRON) as for a loaded result (#77)
+            CALC = 1;
             vox('input');%mo
         end;
         figdata.OldData = 1;
