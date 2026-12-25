@@ -1,0 +1,92 @@
+# Resonances in the tract editor (#82, #84)
+
+Teaching tool in the window "Design of VT area function": change the shape of
+the vocal tract, see the transfer function at once, and find the shape with
+the strongest resonance. Examples: overtone singing, where the mouth cavity
+is tuned to the resonance of the cavity behind the tongue, and vowels between
+/u/ and /i/.
+
+## Use
+
+1. Choose a vowel, switch the editor on ("m." next to the vowel) and press
+   **Resonances** in the editor.
+2. Move the slider: it changes what is selected under **Vary**.
+3. **Find maximum** searches the best value for the **Aim** (highest level or
+   most energy between two frequencies, or a peak at a target frequency).
+4. **Tract Calc** and Combi use the shape of the editor.
+
+| Curve | Meaning |
+|---|---|
+| grey | original data of the vowel (MRI data for most vowels), stairs model |
+| blue | present shape in the model of the editor: stairs (Kelly-Lochbaum) or tubes (cones) |
+| green | the same back part of the tract with a Helmholtz resonator as mouth |
+
+The levels are sound pressures in 1 m distance for the same glottal flow,
+relative to the maximum of the original data within the range. The pressure
+at the mouth, which Tract Calc shows, is no measure for this: it also rises
+when nearly closed lips keep the sound inside.
+
+## Helmholtz resonator
+
+**Helmholtz** takes the resonator from the shape (`voxhelmholtz`):
+
+- cavity: from the tongue constriction (smallest area more than 3 cm above
+  the glottis) to the lips; it begins where the area exceeds the geometric
+  mean of the constriction and the largest area in front of it
+- neck: the last 1 cm; its area A has the acoustic mass of the lips
+- f = c/(2 pi) sqrt(A/(V (l + D r))), r = sqrt(A/pi), D = 1 for the radiation
+  "low f" of VOX, 8/(3 pi) for "all f" (piston in a wall)
+
+V, l and A can be entered; a new f changes A. In the transfer function the
+resonator is a lumped element at the end of the back part: compliance of the
+cavity, mass of the neck, radiation and wall losses of the model. **To
+shape** writes it as two cylinders into the area function.
+
+Limits: a cavity is a lumped element only if it is short compared with the
+wavelength. For /u/ (3 cm) the second resonance is 6 % higher than with the
+same resonator as cylinders. Vowels without a mouth cavity (/i/) give very
+small volumes and no useful resonator.
+
+Best lip opening of the overtone vowels (level against the original data):
+
+| Vowel | Lip opening | Resonance | Gain |
+|---|---|---|---|
+| /o1/ | 1.0 cm² (was 11.4) | 1290 Hz | +8.0 dB |
+| /o2/ | 3.1 cm² (was 7.7) | 1542 Hz | +5.4 dB |
+| /o3/ | 2.7 cm² (was 8.9) | 1654 Hz | +7.6 dB |
+| /o4/ | 5.7 cm² (was 9.7) | 1954 Hz | +2.0 dB |
+
+/o3/ with the Helmholtz resonator: A = 2.4 cm², 1655 Hz, +7.6 dB.
+
+## Vowel /yy/: Swedish "y" as in "ny", estimated
+
+There were no area data for this vowel. The area function (`areadata`, case
+22) is an **estimate, not a measurement**: /ii/ of Story et al. with narrower
+lips (0.67 cm²) and 8 mm longer, changed as little as possible until the
+resonances agree with the mean formants of 24 male speakers (G. Fant, G.
+Henningsson, U. Stålhammar: Formant frequencies of Swedish vowels, STL-QPSR
+4/1969, table I-B-1).
+
+| | F1 | F2 | F3 | F4 |
+|---|---|---|---|---|
+| published | 260 | 2060 | 2675 | 3310 Hz |
+| model | 221 | 2060 | 2672 | 3333 Hz |
+
+F1 was not fitted closely: the walls of the model are rigid, which lowers a
+low first formant. Many shapes give the same formants; lip openings from 0.4
+to 0.9 cm² with 4 to 12 mm longer lips fit equally well. Replace the data when
+a measured area function is available.
+
+## Calculation
+
+`voxtracttransfer` works in the frequency domain. For the stairs it uses the
+equations of `voctract` with every delay replaced by exp(-j 2 pi f dt); the
+result equals the spectrum of Tract Calc (deviation below 1e-13). The tubes
+are cones with spherical waves and the wall losses of `ctim2`; the formants
+agree within 0.6 %. Tests: `voxtest_tractvary`, `voxtest_helmholtz`.
+
+Known fault of Tract Calc with stairs and the radiation "all f": `voctract`
+divides the mass part of the piston impedance by (kd)² instead of kd (compare
+`coneprepare` and `initract`). /a/ then has its first resonance at 882 instead
+of 768 Hz. The blue and grey curves show the same fault, because they follow
+Tract Calc; the resonator uses the correct impedance.
