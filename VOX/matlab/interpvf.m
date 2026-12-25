@@ -24,6 +24,16 @@ function w0g = interpvf(w0,wmax,MAXM,a,lg,w0lp,wmaxla,w0rp,wmaxra);
 
 global Infold male_dist female_dist male_dist_org female_dist_org male_dist_lin female_dist_lin;
 
+% params calls this at every sample: the last result is used again as long as
+% all inputs are the same (sliders, batch mode and control files change them
+% during the calculation) (#77)
+persistent lastin lastw0g
+in = {Infold.shape, w0, wmax, MAXM, a, lg, w0lp, wmaxla, w0rp, wmaxra};
+if ~isempty(lastw0g) && isequal(in, lastin)
+    w0g = lastw0g;
+    return
+end
+
 % Messures of curved rest positions --------------------
 
 %old male and female data
@@ -86,94 +96,42 @@ elseif (diffr < 0)
     linear_right = [w0rp(1):diffr/(MAXM-1):wmaxra(1)]/1e6;
 end
 
-male_dist_left = male_dist + dist_slider_left;
-male_dist_right = male_dist + dist_slider_right;
-female_dist_left = female_dist + dist_slider_left;
-female_dist_right = female_dist + dist_slider_right;
-
-new_a_dist_left = new_a_dist + dist_slider_left;
-new_a_dist_right = new_a_dist + dist_slider_right;
-new_b_dist_left = new_b_dist + dist_slider_left;
-new_b_dist_right = new_b_dist + dist_slider_right;
-new_c_dist_left = new_c_dist + dist_slider_left;
-new_c_dist_right = new_c_dist + dist_slider_right;
-new_d_dist_left = new_d_dist + dist_slider_left;
-new_d_dist_right = new_d_dist + dist_slider_right;
-
 %Help variables ----------------------------------------
 x = [0:2:14]/1000;
 y = 0:a:lg;
 
-%Polynoms  ---------------------------------------------
-poly_male_left = pchip(x,male_dist_left,y);
-poly_female_left = pchip(x,female_dist_left,y);
-poly_male_right = pchip(x,male_dist_right,y);
-poly_female_right = pchip(x,female_dist_right,y);
-
-poly_new_a_left = pchip(x,new_a_dist_left,y);
-poly_new_b_left = pchip(x,new_b_dist_left,y);
-poly_new_a_right = pchip(x,new_a_dist_right,y);
-poly_new_b_right = pchip(x,new_b_dist_right,y);
-poly_new_c_left = pchip(x,new_c_dist_left,y);
-poly_new_d_left = pchip(x,new_d_dist_left,y);
-poly_new_c_right = pchip(x,new_c_dist_right,y);
-poly_new_d_right = pchip(x,new_d_dist_right,y);
+%Polynoms, only for the selected shape ------------------
+val = Infold.shape;
+switch val
+    case 2                       % for female restposition
+        dist = female_dist;
+    case 3                       % for male restposition
+        dist = male_dist;
+    case 4
+        dist = new_a_dist;
+    case 5
+        dist = new_b_dist;
+    case 6
+        dist = new_c_dist;
+    case 7
+        dist = new_d_dist;
+end
 
 % initial width of glottal slit in m -------------------
-val = Infold.shape;
-
 if MAXM > 1
-    for j = 1:2 % for left and right?
-        for i = 1:MAXM   
-            switch val
-               case 1                       % for linear restposition
-                   if j == 1
-                      w0g(j,i) = linear_left(i);
-                   elseif j == 2
-                      w0g(j,i) = linear_right(i);
-                   end
-                   %w0g(j,i) = w0(j) + (wmax(j)-w0(j))/(MAXM-1)*(i-1);
-               case 2                       % for female restposition
-                   if j == 1
-                       w0g(j,i) = poly_female_left(i);
-                   elseif j == 2
-                       w0g(j,i) = poly_female_right(i);
-                   end
-               case 3                       % for male restposition
-                   if j == 1
-                       w0g(j,i) = poly_male_left(i);
-                   elseif j == 2
-                       w0g(j,i) = poly_male_right(i);
-                   end
-                case 4
-                    if j == 1
-                        w0g(j,i) = poly_new_a_left(i);
-                    elseif j ==2
-                        w0g(j,i) = poly_new_a_right(i);
-                    end
-                case 5
-                    if j == 1
-                        w0g(j,i) = poly_new_b_left(i);
-                    elseif j == 2
-                        w0g(j,i) = poly_new_b_right(i);
-                    end
-                case 6
-                    if j == 1
-                        w0g(j,i) = poly_new_c_left(i);
-                    elseif j == 2
-                        w0g(j,i) = poly_new_c_right(i);
-                    end
-                case 7
-                    if j == 1
-                        w0g(j,i) = poly_new_d_left(i);
-                    elseif j == 2
-                        w0g(j,i) = poly_new_d_right(i);
-                    end
-            sususu = w0(j) + (wmax(j)-w0(j))/(MAXM-1)*(i-1);
-            end
-        end
+    switch val
+        case 1                       % for linear restposition
+            w0g(1,1:MAXM) = linear_left(1:MAXM);
+            w0g(2,1:MAXM) = linear_right(1:MAXM);
+        case {2, 3, 4, 5, 6, 7}
+            poly_left  = pchip(x, dist + dist_slider_left, y);
+            poly_right = pchip(x, dist + dist_slider_right, y);
+            w0g(1,1:MAXM) = poly_left(1:MAXM);
+            w0g(2,1:MAXM) = poly_right(1:MAXM);
     end
 else
     w0g = w0;
 end
 
+lastin  = in;
+lastw0g = w0g;
