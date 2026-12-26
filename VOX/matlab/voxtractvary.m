@@ -26,6 +26,9 @@ function varargout = voxtractvary(action)
 %        the resonator); a new value of the resonance frequency changes A
 %      - the popup menu "Vary" selects what the slider, the search and
 %        "Play" change: the lip opening of the shape, or A, l or V
+%      - volumes up to 1000 cm^3 can be tried out (#100); above 100 cm^3,
+%        more than any mouth has, the lower plot, the slider and the values
+%        are marked in red
 %      - "From shape" takes the resonator from the shape, "To shape" writes
 %        it as cylinder and neck into the shape
 %   The shape is that of the editor: Tract Calc and Combi use it.
@@ -107,12 +110,17 @@ switch action
 
     case 'toshape'
         data = get(Hndl.figureNumber, 'UserData');
-        data.radius = reshape(min(voxhelmholtz('shape', S.H, S.radius, S.spacing), 0.04), size(data.radius));
+        radius = voxhelmholtz('shape', S.H, S.radius, S.spacing);
+        data.radius = reshape(min(radius, 0.04), size(data.radius));
         redraw(fig, S, data);
+        if ishghandle(fig) && any(radius > 0.04)   % after the update, which shows its own note
+            V = 1e6*pi*0.04^2*sum(radius > 0.04)*S.spacing;
+            showlimit(S, sprintf('shape limited to 40 mm radius: V = %.0f cm³', V));
+        end
 
     case 'resonator'                       % fields V, l, A
         v = str2double(get([S.h.volume, S.h.length, S.h.area], 'String'));
-        if all(isfinite(v) & v(:) >= [0.1; 1; 0.01] & v(:) <= [500; 100; 50])
+        if all(isfinite(v) & v(:) >= [0.1; 1; 0.01] & v(:) <= [1000; 100; 50])
             S.H.volume = 1e-6*v(1);
             S.H.length = 1e-3*v(2);
             S.H.area   = 1e-4*v(3);
@@ -454,9 +462,9 @@ switch S.vary
         S.lim = [2, 30];
     otherwise
         S.now = 1e6*S.H.volume;
-        S.lim = [1, 100];
+        S.lim = [1, 1000];                 % above S.maxvolume only to try out (#100)
 end
-S.xgrid  = exp(linspace(log(S.lim(1)), log(S.lim(2)), 41));
+S.xgrid  = exp(linspace(log(S.lim(1)), log(S.lim(2)), 41 + 20*(S.vary == 4)));
 if S.vary == 1                             % the curve is the same for all values
     fixed = round(withlips(S, 1), 9);
 else
@@ -482,7 +490,25 @@ voxsetchanged(get(S.h.axcurve, 'YLabel'), 'String', labels{S.aim});
 voxsetchanged(get(S.h.axcurve, 'XLabel'), 'String', units{S.vary});
 if all(isnan(y)), y = 0; end
 span = max(max(y) - min(y), 1);
-voxsetchanged(S.h.axcurve, 'XLim', S.lim, 'YLim', [min(y) - 0.05*span, max(y) + 0.1*span]);
+ylimits = [min(y) - 0.05*span, max(y) + 0.1*span];
+voxsetchanged(S.h.axcurve, 'XLim', S.lim, 'YLim', ylimits);
+
+% volumes that no mouth has: red part of the curve, red values, note
+toolarge = on && S.H.volume > 1e-6*S.maxvolume*(1 + 1e-9);
+voxsetchanged(S.h.unreal, 'YData', ylimits([1 1 2 2]));
+voxsetchanged(S.h.unrealtext, 'Position', [1.05*S.maxvolume, ylimits(1), 0]);
+for h = [S.h.unreal, S.h.unrealtext, S.h.unrealslider]
+    voxsetchanged(h, 'Visible', onoff(S.vary == 4));
+end
+nowcolor = S.nowcolors{1 + (toolarge && S.vary == 4)};
+voxsetchanged(S.h.curvenow, 'Color', nowcolor, 'MarkerFaceColor', nowcolor);
+voxsetchanged(S.h.volume, 'ForegroundColor', S.textcolors{1 + toolarge});
+voxsetchanged(S.h.value, 'ForegroundColor', S.textcolors{1 + (toolarge && S.vary == 4)});
+if toolarge
+    showlimit(S, sprintf('V > %d cm³: not realistic', S.maxvolume));
+else
+    showlimit(S, '');
+end
 set(S.h.slider, 'Min', log(S.lim(1)), 'Max', log(S.lim(2)), ...
     'Value', min(max(log(S.now), log(S.lim(1))), log(S.lim(2))));
 set(S.h.value, 'String', sprintf('%.2f', S.now));
@@ -520,6 +546,11 @@ function [x, y] = steps(radius, spacing, first)
 [x, y] = stairs((first-1:numel(radius))*spacing*1000, 1000*radius([first:end end]));
 end
 
+function showlimit(S, str)
+% red note beside the lower plot
+voxsetchanged(S.h.limitnote, 'String', str);
+end
+
 function s = onoff(on)
 if on, s = 'on'; else, s = 'off'; end
 end
@@ -544,7 +575,8 @@ set(flipud(old), 'Parent', S.h.left);      % keeps the frame behind its controls
 drawnow;
 
 blue = [0.145 0.490 0.878];  orange = [0.957 0.447 0.188];  grey = [0.65 0.65 0.65];
-green = [0 0.65 0.53];
+green = [0 0.65 0.53];  red = [0.82 0.13 0.18];
+S.maxvolume = 100;                         % [cm^3]; largest mouth cavity of the vowels: 62 cm^3
 P  = S.h.right;
 ax = axes('Parent', P, 'Position', [0.10 0.64 0.86 0.33], 'Box', 'off', 'NextPlot', 'add', ...
     'XLim', [0 5000], 'YLim', [-45 25], 'YGrid', 'on', 'HandleVisibility', 'off');   % fixed: changes of the level stay visible
@@ -562,12 +594,16 @@ xlabel(ax, 'Frequency [Hz]');
 ylabel(ax, 'Level in 1 m [dB]');
 
 ax = axes('Parent', P, 'Position', [0.10 0.405 0.50 0.105], 'Box', 'off', 'NextPlot', 'add', ...
-    'XScale', 'log', 'XTick', [0.1 0.2 0.5 1 2 5 10 20 50 100], 'YGrid', 'on', 'HandleVisibility', 'off');
+    'XScale', 'log', 'XTick', [0.1 0.2 0.5 1 2 5 10 20 50 100 200 500 1000], 'YGrid', 'on', 'HandleVisibility', 'off');
 S.h.axcurve  = ax;
+S.h.unreal   = patch(ax, [1 10 10 1]*S.maxvolume, [0 0 1 1], red, 'FaceAlpha', 0.18, 'EdgeColor', 'none', 'Visible', 'off');
+S.h.unrealtext = text(ax, S.maxvolume, 0, 'not realistic', 'Color', red, 'VerticalAlignment', 'bottom', 'Visible', 'off');
 S.h.curve    = line(ax, 1, 0, 'Color', blue, 'LineWidth', 1.5);
 S.h.curvetitle = text(ax, 0, 1.13, '', 'Units', 'normalized', 'FontWeight', 'bold', 'VerticalAlignment', 'bottom');
 S.h.curvenow = line(ax, 1, 0, 'Color', orange, 'LineStyle', 'none', 'Marker', 'o', 'MarkerFaceColor', orange);
 
+S.h.limitnote = control(P, 'text', [0.62 0.335 0.38 0.045], '', '', 'limitnote');
+set(S.h.limitnote, 'HorizontalAlignment', 'left', 'FontWeight', 'bold', 'ForegroundColor', red);
 S.h.list = control(P, 'text', [0.62 0.39 0.38 0.14], '', '', 'list');
 set(S.h.list, 'HorizontalAlignment', 'left', 'FontName', 'FixedWidth');
 
@@ -599,7 +635,11 @@ S.h.vary = control(P, 'popup', [0.08 y 0.20 0.05], ...
 S.h.slider = control(P, 'slider', [0.30 y+0.005 0.50 0.045], '', 'slider', 'slider');
 set(S.h.slider, 'TooltipString', 'Lip opening: scales the last 1 cm of the vocal tract');
 addlistener(S.h.slider, 'ContinuousValueChange', @(~, ~) voxtractvary('slide'));
+S.h.unrealslider = uipanel(P, 'Units', 'normalized', 'Position', [0.625 y-0.007 0.163 0.01], ...
+    'BorderType', 'none', 'BackgroundColor', red, 'Visible', 'off');   % below the last third of the slider
 S.h.value = control(P, 'edit', [0.82 y 0.12 0.05], '', 'value', 'value');
+S.nowcolors  = {orange, red};
+S.textcolors = {get(S.h.value, 'ForegroundColor'), red};
 y = 0.105;
 control(P, 'text', [0.02 y 0.06 0.04], 'Aim', '', '');
 S.h.aim = control(P, 'popup', [0.08 y 0.20 0.05], {'highest level', 'most energy', 'peak at target'}, 'aim', 'aim');

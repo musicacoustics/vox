@@ -114,6 +114,42 @@ for vary = 2:4
 end
 check('the shape itself is unchanged', isequal(editorradius(), before));
 
+% volumes that no mouth has: possible, marked in red (#100)
+voxtractvary('fromshape');
+set(P.h.vary, 'Value', 4);
+voxtractvary('vary');
+P = voxtractvary('state');
+black = get(P.h.volume, 'ForegroundColor');
+check(sprintf('volume: scale %g to %g cm^3, %.1f cm^3 is not marked', P.lim, P.now), isequal(P.lim, [1 1000]) && ...
+    strcmp(get(P.h.unreal, 'Visible'), 'on') && isempty(get(P.h.limitnote, 'String')) ...
+    && isequal(get(P.h.unreal, 'XData')', [100 1000 1000 100]));
+set(P.h.slider, 'Value', log(500));
+voxtractvary('slide');
+P = voxtractvary('state');
+marked = ~isequal(get(P.h.volume, 'ForegroundColor'), black) && ~isequal(get(P.h.value, 'ForegroundColor'), black) ...
+    && isequal(get(P.h.curvenow, 'Color'), P.nowcolors{2}) && contains(get(P.h.limitnote, 'String'), 'not realistic');
+fH = voxhelmholtz('frequency', P.H, c, 1);
+check(sprintf('volume: %.0f cm^3, resonance %.0f Hz, marked, curve complete', 1e6*P.H.volume, fH), ...
+    abs(P.H.volume - 500e-6) < 1e-9 && marked && numel(get(P.h.withresonator, 'YData')) > 100 ...
+    && all(isfinite(get(P.h.withresonator, 'YData'))) && numel(P.xgrid) == 61 && abs(P.xgrid(41) - 100) < 1e-9);
+voxtractvary('toshape');
+P = voxtractvary('state');
+check(['"To shape": ' get(P.h.limitnote, 'String')], max(editorradius()) <= 0.04 + 1e-12 ...
+    && contains(get(P.h.limitnote, 'String'), '40 mm'));
+voxtractvary('original');
+set(P.h.volume, 'String', '100');
+voxtractvary('resonator');
+P = voxtractvary('state');
+check('volume: 100 cm^3 is not marked', isequal(get(P.h.volume, 'ForegroundColor'), black) && isempty(get(P.h.limitnote, 'String')));
+set(P.h.volume, 'String', '1001');
+voxtractvary('resonator');
+P = voxtractvary('state');
+check('volume: more than 1000 cm^3 is ignored', abs(P.H.volume - 100e-6) < 1e-12 && strcmp(get(P.h.volume, 'String'), '100.0'));
+set(P.h.vary, 'Value', 2);
+voxtractvary('vary');
+P = voxtractvary('state');
+check('other property: no red part of the scale', strcmp(get(P.h.unreal, 'Visible'), 'off') && strcmp(get(P.h.unrealslider, 'Visible'), 'off'));
+
 % neck at the maximum: written into the shape, Tract Calc in the same model
 voxtractvary('fromshape');
 set(P.h.vary, 'Value', 2);

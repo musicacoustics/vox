@@ -47,13 +47,29 @@ when nearly closed lips keep the sound inside.
 - f = c/(2 pi) sqrt(A/(V (l + D r))), r = sqrt(A/pi), D = 1 for the radiation
   "low f" of VOX, 8/(3 pi) for "all f" (piston in a wall)
 
-V, l and A can be entered; a new f changes A. In the transfer function the
+V, l and A can be entered; a new f changes A. V may be up to 1000 cm³, far
+more than a mouth has: the mouth cavities of the vowels in VOX have 0.1 to
+62 cm³. Everything above 100 cm³ is marked in red as "not realistic": in the
+lower plot, below the slider, in the fields and by a note. In the transfer function the
 resonator is a lumped element at the end of the back part: compliance of the
 cavity, mass of the lips, radiation and wall losses of the model. **To
 shape** writes it as two cylinders into the area function.
 
+What large volumes do: the resonance of the cavity itself falls with 1/sqrt(V)
+(for /o3/ to 333 Hz at 1000 cm³), far below the second resonance. The search
+range then hears only the back part of the tract through a cavity that keeps
+the sound inside: from 100 to 1000 cm³ the level falls by 20 to 25 dB. The
+loudest second resonance lies below 60 cm³ for all vowels.
+
 Limits: a cavity is a lumped element only if it is short compared with the
-wavelength. For /u/ (3 cm) the second resonance is 6 % higher than with the
+wavelength. This holds for the resonance of a large cavity (its size grows
+only with the cube root of V, the wavelength with the square root), but not
+for the higher frequencies: a sixth of the wavelength equals the edge of a
+cube of the volume V at 2150 Hz for 20 cm³, 1260 Hz for 100 cm³ and 580 Hz for
+1000 cm³. Above these frequencies the result is only a rough guide, because
+standing waves inside the cavity are missing. **To shape** allows a radius of
+40 mm as the editor does; for a larger volume the note tells the volume that
+was written. For /u/ (3 cm) the second resonance is 6 % higher than with the
 same resonator as cylinders. Vowels without a mouth cavity (/i/) give very
 small volumes and no useful resonator.
 
