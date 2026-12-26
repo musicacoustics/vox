@@ -114,41 +114,83 @@ for vary = 2:4
 end
 check('the shape itself is unchanged', isequal(editorradius(), before));
 
-% volumes that no mouth has: possible, marked in red (#100)
+% ranges beyond physiology: possible, marked in red (#100)
 voxtractvary('fromshape');
-set(P.h.vary, 'Value', 4);
-voxtractvary('vary');
 P = voxtractvary('state');
-black = get(P.h.volume, 'ForegroundColor');
-check(sprintf('volume: scale %g to %g cm^3, %.1f cm^3 is not marked', P.lim, P.now), isequal(P.lim, [1 1000]) && ...
-    strcmp(get(P.h.unreal, 'Visible'), 'on') && isempty(get(P.h.limitnote, 'String')) ...
-    && isequal(get(P.h.unreal, 'XData')', [100 1000 1000 100]));
-set(P.h.slider, 'Value', log(500));
-voxtractvary('slide');
-P = voxtractvary('state');
-marked = ~isequal(get(P.h.volume, 'ForegroundColor'), black) && ~isequal(get(P.h.value, 'ForegroundColor'), black) ...
-    && isequal(get(P.h.curvenow, 'Color'), P.nowcolors{2}) && contains(get(P.h.limitnote, 'String'), 'not realistic');
-fH = voxhelmholtz('frequency', P.H, c, 1);
-check(sprintf('volume: %.0f cm^3, resonance %.0f Hz, marked, curve complete', 1e6*P.H.volume, fH), ...
-    abs(P.H.volume - 500e-6) < 1e-9 && marked && numel(get(P.h.withresonator, 'YData')) > 100 ...
-    && all(isfinite(get(P.h.withresonator, 'YData'))) && numel(P.xgrid) == 61 && abs(P.xgrid(41) - 100) < 1e-9);
-voxtractvary('toshape');
-P = voxtractvary('state');
-check(['"To shape": ' get(P.h.limitnote, 'String')], max(editorradius()) <= 0.04 + 1e-12 ...
-    && contains(get(P.h.limitnote, 'String'), '40 mm'));
-voxtractvary('original');
-set(P.h.volume, 'String', '100');
-voxtractvary('resonator');
-P = voxtractvary('state');
-check('volume: 100 cm^3 is not marked', isequal(get(P.h.volume, 'ForegroundColor'), black) && isempty(get(P.h.limitnote, 'String')));
+black = P.textcolors{1};
+names = {'lips', 'area', 'length', 'volume'};
+field = {P.h.value, P.h.area, P.h.length, P.h.volume};
+for vary = 1:4
+    Q = voxrange(names{vary});
+    voxtractvary('fromshape');
+    set(P.h.vary, 'Value', vary);
+    voxtractvary('vary');
+    P = voxtractvary('state');
+    inside = strcmp(get(P.h.note, 'String'), sprintf('physiological: %g to %g %s', Q.physio, Q.unit)) ...
+        && isequal(get(P.h.value, 'ForegroundColor'), black) && isequal(get(P.h.curvenow, 'Color'), P.nowcolors{1});
+    x = get(P.h.beyond, 'XData');
+    check(sprintf('%s: scale %g to %g, physiological %g to %g, value of the shape %.2f is not marked', names{vary}, ...
+        P.lim, Q.physio, P.now), inside && isequal(P.lim, Q.scale) && isequal(P.xgrid([1 end]), exp(log(Q.scale))) ...
+        && isequal(x([1 3 5 7]), [Q.scale(1) Q.physio(1) Q.physio(2) Q.scale(2)]));
+    for side = 1:2
+        if Q.scale(side) == Q.physio(side)
+            continue                       % volume: no lower limit
+        end
+        notes = {Q.below, Q.above};
+        v = sqrt(Q.scale(side)*Q.physio(side));
+        set(P.h.slider, 'Value', log(v));
+        voxtractvary('slide');
+        P = voxtractvary('state');
+        curves = [get(P.h.now, 'YData'), get(P.h.withresonator, 'YData')];
+        check(sprintf('%s: %.3g %s is marked ("%s"), curves complete', names{vary}, v, Q.unit, notes{side}), ...
+            abs(P.now/v - 1) < 1e-6 && isequal(get(field{vary}, 'ForegroundColor'), P.textcolors{2}) ...
+            && isequal(get(P.h.curvenow, 'Color'), P.nowcolors{2}) && strcmp(get(P.h.note, 'String'), notes{side}) ...
+            && strcmp(get(P.h.sliderbeyond(side), 'Visible'), 'on') && all(isfinite(curves)));
+    end
+    set(P.h.extended, 'Value', 0);
+    voxtractvary('extended');
+    P = voxtractvary('state');
+    set(P.h.value, 'String', num2str(Q.scale(2)));
+    voxtractvary('value');
+    P = voxtractvary('state');
+    check(sprintf('%s: without "beyond physiology" up to %g', names{vary}, P.now), isequal(P.lim, Q.physio) ...
+        && abs(P.now/Q.physio(2) - 1) < 1e-6 && ~any(strcmp(get(P.h.sliderbeyond, 'Visible'), 'on')) ...
+        && isequal(get(P.h.value, 'ForegroundColor'), black));
+    set(P.h.extended, 'Value', 1);
+    voxtractvary('extended');
+    voxtractvary('original');
+end
 set(P.h.volume, 'String', '1001');
 voxtractvary('resonator');
-P = voxtractvary('state');
-check('volume: more than 1000 cm^3 is ignored', abs(P.H.volume - 100e-6) < 1e-12 && strcmp(get(P.h.volume, 'String'), '100.0'));
-set(P.h.vary, 'Value', 2);
+P2 = voxtractvary('state');
+check(['field: ' get(P.h.note, 'String')], P2.H.volume <= 1000e-6 ...
+    && contains(get(P.h.note, 'String'), 'possible'));
+set(P.h.volume, 'String', '500');
+voxtractvary('resonator');
+voxtractvary('toshape');
+check(['"To shape": ' get(P.h.note, 'String')], max(editorradius()) <= 0.04 + 1e-12 ...
+    && contains(get(P.h.note, 'String'), '40 mm'));
+voxtractvary('original');
+
+% wide lips of a rounded vowel: proportions of the lips come back
+set(Hndl.VOWEL, 'value', 2);
+vox('refreshPopup');
+set(P.h.vary, 'Value', 1);
 voxtractvary('vary');
 P = voxtractvary('state');
-check('other property: no red part of the scale', strcmp(get(P.h.unreal, 'Visible'), 'off') && strcmp(get(P.h.unrealslider, 'Visible'), 'off'));
+rounded = editorradius();
+start = P.now;
+F = P.originalres;
+for v = [45 start]
+    set(P.h.slider, 'Value', log(v));
+    voxtractvary('slide');
+    if v == 45, wide = editorradius(); end
+end
+check(sprintf('/u/: lips from %.2f to 45 cm^2 and back', start), abs(1e4*pi*wide(end)^2 - 45) < 1e-6 && max(wide) <= 0.04 + 1e-12 ...
+    && max(abs(editorradius() - rounded)) < 1e-9 && numel(F) > 1);
+set(Hndl.VOWEL, 'value', 13);
+vox('refreshPopup');
+voxtractvary('fromshape');
 
 % neck at the maximum: written into the shape, Tract Calc in the same model
 voxtractvary('fromshape');

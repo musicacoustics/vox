@@ -26,9 +26,11 @@ function varargout = voxtractvary(action)
 %        the resonator); a new value of the resonance frequency changes A
 %      - the popup menu "Vary" selects what the slider, the search and
 %        "Play" change: the lip opening of the shape, or A, l or V
-%      - volumes up to 1000 cm^3 can be tried out (#100); above 100 cm^3,
-%        more than any mouth has, the lower plot, the slider and the values
-%        are marked in red
+%   All four properties can be varied far beyond what a mouth can do (#100,
+%   limits in voxrange): these parts of the lower plot and of the slider and
+%   these values are red, a note tells the physiological range. Without the
+%   check mark "beyond physiology" the slider, the search and "Play" keep to
+%   the physiological range.
 %      - "From shape" takes the resonator from the shape, "To shape" writes
 %        it as cylinder and neck into the shape
 %   The shape is that of the editor: Tract Calc and Combi use it.
@@ -114,17 +116,33 @@ switch action
         data.radius = reshape(min(radius, 0.04), size(data.radius));
         redraw(fig, S, data);
         if ishghandle(fig) && any(radius > 0.04)   % after the update, which shows its own note
-            V = 1e6*pi*0.04^2*sum(radius > 0.04)*S.spacing;
-            showlimit(S, sprintf('shape limited to 40 mm radius: V = %.0f cm³', V));
+            note = 'shape limited to 40 mm radius';
+            if radius(S.H.back+1) > 0.04           % cavity
+                note = sprintf('%s: V = %.0f cm³', note, 1e6*pi*0.04^2*sum(radius(S.H.back+1:end) == radius(S.H.back+1))*S.spacing);
+            end
+            shownote(S, note, true);
         end
 
     case 'resonator'                       % fields V, l, A
         v = str2double(get([S.h.volume, S.h.length, S.h.area], 'String'));
-        if all(isfinite(v) & v(:) >= [0.1; 1; 0.01] & v(:) <= [1000; 100; 50])
+        limits = vertcat(S.ranges{[4 3 2]});
+        limits = vertcat(limits.scale);
+        wrong  = find(~(v(:) >= limits(:,1) & v(:) <= limits(:,2)), 1);   % also NaN
+        if isempty(wrong)
             S.H.volume = 1e-6*v(1);
             S.H.length = 1e-3*v(2);
             S.H.area   = 1e-4*v(3);
         end
+        S.key = [];
+        update(fig, S);
+        if ~isempty(wrong)
+            names = 'VlA';
+            units = {S.ranges{4}.unit, S.ranges{3}.unit, S.ranges{2}.unit};
+            shownote(S, sprintf('%s: %g to %g %s possible', names(wrong), limits(wrong,:), units{wrong}), true);
+        end
+
+    case 'extended'                        % scale beyond the physiological range or not
+        S.extended = get(S.h.extended, 'Value') == 1;
         S.key = [];
         update(fig, S);
 
@@ -132,7 +150,7 @@ switch action
         v = str2double(get(S.h.frequency, 'String'));
         if isfinite(v) && v >= 50 && v <= 5000
             H = voxhelmholtz('tune', S.H, v, S.opt.c, S.opt.radimp);
-            if H.area <= 50e-4
+            if 1e4*H.area <= S.ranges{2}.scale(2) && 1e4*H.area >= S.ranges{2}.scale(1)
                 S.H = H;
             end
         end
@@ -241,7 +259,7 @@ function radius = withlips(S, lipsarea)
 % shapes (columns) with the lip openings lipsarea [cm^2]
 idx    = lipindex(numel(S.radius), S.spacing);
 radius = repmat(S.radius, 1, numel(lipsarea));
-radius(idx,:) = S.radius(idx)*(sqrt(lipsarea(:).'/pi)/100/S.radius(end));
+radius(idx,:) = min(S.lipform*(sqrt(lipsarea(:).'/pi)/100), 0.04);   % 40 mm as in areas3
 end
 
 function idx = lipindex(n, spacing)
@@ -354,7 +372,7 @@ data = get(Hndl.figureNumber, 'UserData');
 mode = get(Hndl.TractMod.Mode, 'Value');
 p    = data.properties;
 key  = {data.radius(:), data.spacing, mode, p.damping, p.radimp, p.maxsegments, ...
-    p.maxdevlimit, S.range, S.target, S.aim, S.vary, S.H};
+    p.maxdevlimit, S.range, S.target, S.aim, S.vary, S.H, S.extended};
 if isequal(key, S.key)
     return
 end
@@ -447,24 +465,22 @@ end
 
 % lip opening, or property of the resonator: value now, limits
 S.lipnow = 1e4*pi*S.radius(end)^2;
-liporig  = 1e4*pi*original(end)^2;
 idx      = lipindex(numel(S.radius), S.spacing);
-switch S.vary
-    case 1
-        S.now = S.lipnow;
-        S.lim = [0.1, max(10, 1.5*liporig)];
-        S.lim(2) = min(S.lim(2), 1e4*pi*(0.04*S.radius(end)/max(S.radius(idx)))^2);  % 40 mm as in areas3
-    case 2
-        S.now = 1e4*S.H.area;
-        S.lim = [0.1, max(10, 1.5*liporig)];
-    case 3
-        S.now = 1e3*S.H.length;
-        S.lim = [2, 30];
-    otherwise
-        S.now = 1e6*S.H.volume;
-        S.lim = [1, 1000];                 % above S.maxvolume only to try out (#100)
+if numel(S.lipform) ~= numel(idx) || any(abs(min(S.lipform*S.radius(end), 0.04) - S.radius(idx)) > 1e-9)
+    S.lipform = S.radius(idx)/S.radius(end);   % proportions of the lips, kept when wide lips reach 40 mm
 end
-S.xgrid  = exp(linspace(log(S.lim(1)), log(S.lim(2)), 41 + 20*(S.vary == 4)));
+values   = {S.lipnow};
+if on
+    values(2:4) = {1e4*S.H.area, 1e3*S.H.length, 1e6*S.H.volume};
+end
+S.now    = values{S.vary};
+R        = S.ranges{S.vary};
+if S.extended
+    S.lim = R.scale;
+else
+    S.lim = R.physio;
+end
+S.xgrid  = exp(linspace(log(S.lim(1)), log(S.lim(2)), 1 + round(20*log10(S.lim(2)/S.lim(1)))));
 if S.vary == 1                             % the curve is the same for all values
     fixed = round(withlips(S, 1), 9);
 else
@@ -485,7 +501,11 @@ units  = {'Lip opening [cm^2]', 'Equivalent vocal tract area at the lips, A [cm^
     'Equivalent length of the lips, l [mm]', 'Volume of the mouth cavity, V [cm^3]'};
 heads  = {'How loud is the resonance for each value?', 'Energy in the search range for each value', ...
     'Distance of the resonance to the target for each value'};
-voxsetchanged(S.h.curvetitle, 'String', [heads{S.aim} '  \color[rgb]{0.957 0.447 0.188}\bullet now']);
+headline = [heads{S.aim} '  \color[rgb]{0.957 0.447 0.188}\bullet now'];
+if S.extended
+    headline = [headline '  \color[rgb]{0.82 0.13 0.18}\bullet beyond physiology'];
+end
+voxsetchanged(S.h.curvetitle, 'String', headline);
 voxsetchanged(get(S.h.axcurve, 'YLabel'), 'String', labels{S.aim});
 voxsetchanged(get(S.h.axcurve, 'XLabel'), 'String', units{S.vary});
 if all(isnan(y)), y = 0; end
@@ -493,22 +513,35 @@ span = max(max(y) - min(y), 1);
 ylimits = [min(y) - 0.05*span, max(y) + 0.1*span];
 voxsetchanged(S.h.axcurve, 'XLim', S.lim, 'YLim', ylimits);
 
-% volumes that no mouth has: red part of the curve, red values, note
-toolarge = on && S.H.volume > 1e-6*S.maxvolume*(1 + 1e-9);
-voxsetchanged(S.h.unreal, 'YData', ylimits([1 1 2 2]));
-voxsetchanged(S.h.unrealtext, 'Position', [1.05*S.maxvolume, ylimits(1), 0]);
-for h = [S.h.unreal, S.h.unrealtext, S.h.unrealslider]
-    voxsetchanged(h, 'Visible', onoff(S.vary == 4));
+% beyond physiology: red parts of the curve and the slider, red values
+low  = max(R.physio(1), S.lim(1));
+high = min(R.physio(2), S.lim(2));
+voxsetchanged(S.h.beyond, 'XData', [S.lim([1 1]) low low; high high S.lim([2 2])].', ...
+    'YData', repmat(ylimits([1 2 2 1]).', 1, 2));
+part = log([low high]/S.lim(1))/log(S.lim(2)/S.lim(1));   % of the scale
+track = @(x) 0.30 + 0.50*(0.045 + 0.91*x); % without arrows and half the handle
+bars = [track(0) track(part(1)); track(part(2)) track(1)];
+for k = 1:2
+    width = bars(k,2) - bars(k,1);
+    pos   = get(S.h.sliderbeyond(k), 'Position');
+    if width > 1e-3
+        voxsetchanged(S.h.sliderbeyond(k), 'Position', [bars(k,1) pos(2) width pos(4)], 'Visible', 'on');
+    else
+        voxsetchanged(S.h.sliderbeyond(k), 'Visible', 'off');
+    end
 end
-nowcolor = S.nowcolors{1 + (toolarge && S.vary == 4)};
+outside  = voxoutside(S.now, R);
+nowcolor = S.nowcolors{1 + (outside ~= 0)};
 voxsetchanged(S.h.curvenow, 'Color', nowcolor, 'MarkerFaceColor', nowcolor);
-voxsetchanged(S.h.volume, 'ForegroundColor', S.textcolors{1 + toolarge});
-voxsetchanged(S.h.value, 'ForegroundColor', S.textcolors{1 + (toolarge && S.vary == 4)});
-if toolarge
-    showlimit(S, sprintf('V > %d cm³: not realistic', S.maxvolume));
-else
-    showlimit(S, '');
+voxsetchanged(S.h.value, 'ForegroundColor', S.textcolors{1 + (outside ~= 0)});
+if on
+    fields = [S.h.area, S.h.length, S.h.volume];
+    for k = 1:3
+        voxsetchanged(fields(k), 'ForegroundColor', S.textcolors{1 + (voxoutside(values{k+1}, S.ranges{k+1}) ~= 0)});
+    end
 end
+notes = {R.below, sprintf('physiological: %g to %g %s', R.physio, R.unit), R.above};
+shownote(S, notes{outside + 2}, outside ~= 0);
 set(S.h.slider, 'Min', log(S.lim(1)), 'Max', log(S.lim(2)), ...
     'Value', min(max(log(S.now), log(S.lim(1))), log(S.lim(2))));
 set(S.h.value, 'String', sprintf('%.2f', S.now));
@@ -546,9 +579,9 @@ function [x, y] = steps(radius, spacing, first)
 [x, y] = stairs((first-1:numel(radius))*spacing*1000, 1000*radius([first:end end]));
 end
 
-function showlimit(S, str)
-% red note beside the lower plot
-voxsetchanged(S.h.limitnote, 'String', str);
+function shownote(S, str, warn)
+% note beside the lower plot, red for values beyond physiology
+voxsetchanged(S.h.note, 'String', str, 'ForegroundColor', S.textcolors{1 + warn});
 end
 
 function s = onoff(on)
@@ -576,7 +609,6 @@ drawnow;
 
 blue = [0.145 0.490 0.878];  orange = [0.957 0.447 0.188];  grey = [0.65 0.65 0.65];
 green = [0 0.65 0.53];  red = [0.82 0.13 0.18];
-S.maxvolume = 100;                         % [cm^3]; largest mouth cavity of the vowels: 62 cm^3
 P  = S.h.right;
 ax = axes('Parent', P, 'Position', [0.10 0.64 0.86 0.33], 'Box', 'off', 'NextPlot', 'add', ...
     'XLim', [0 5000], 'YLim', [-45 25], 'YGrid', 'on', 'HandleVisibility', 'off');   % fixed: changes of the level stay visible
@@ -594,16 +626,15 @@ xlabel(ax, 'Frequency [Hz]');
 ylabel(ax, 'Level in 1 m [dB]');
 
 ax = axes('Parent', P, 'Position', [0.10 0.405 0.50 0.105], 'Box', 'off', 'NextPlot', 'add', ...
-    'XScale', 'log', 'XTick', [0.1 0.2 0.5 1 2 5 10 20 50 100 200 500 1000], 'YGrid', 'on', 'HandleVisibility', 'off');
+    'XScale', 'log', 'XTick', reshape([1; 2; 5]*10.^(-2:3), 1, []), 'YGrid', 'on', 'HandleVisibility', 'off');
 S.h.axcurve  = ax;
-S.h.unreal   = patch(ax, [1 10 10 1]*S.maxvolume, [0 0 1 1], red, 'FaceAlpha', 0.18, 'EdgeColor', 'none', 'Visible', 'off');
-S.h.unrealtext = text(ax, S.maxvolume, 0, 'not realistic', 'Color', red, 'VerticalAlignment', 'bottom', 'Visible', 'off');
+S.h.beyond   = patch(ax, ones(4, 2), zeros(4, 2), red, 'FaceAlpha', 0.18, 'EdgeColor', 'none');   % below and above physiology
 S.h.curve    = line(ax, 1, 0, 'Color', blue, 'LineWidth', 1.5);
 S.h.curvetitle = text(ax, 0, 1.13, '', 'Units', 'normalized', 'FontWeight', 'bold', 'VerticalAlignment', 'bottom');
 S.h.curvenow = line(ax, 1, 0, 'Color', orange, 'LineStyle', 'none', 'Marker', 'o', 'MarkerFaceColor', orange);
 
-S.h.limitnote = control(P, 'text', [0.62 0.335 0.38 0.045], '', '', 'limitnote');
-set(S.h.limitnote, 'HorizontalAlignment', 'left', 'FontWeight', 'bold', 'ForegroundColor', red);
+S.h.note = control(P, 'text', [0.62 0.335 0.38 0.045], '', '', 'note');
+set(S.h.note, 'HorizontalAlignment', 'left', 'FontWeight', 'bold');
 S.h.list = control(P, 'text', [0.62 0.39 0.38 0.14], '', '', 'list');
 set(S.h.list, 'HorizontalAlignment', 'left', 'FontName', 'FixedWidth');
 
@@ -635,8 +666,10 @@ S.h.vary = control(P, 'popup', [0.08 y 0.20 0.05], ...
 S.h.slider = control(P, 'slider', [0.30 y+0.005 0.50 0.045], '', 'slider', 'slider');
 set(S.h.slider, 'TooltipString', 'Lip opening: scales the last 1 cm of the vocal tract');
 addlistener(S.h.slider, 'ContinuousValueChange', @(~, ~) voxtractvary('slide'));
-S.h.unrealslider = uipanel(P, 'Units', 'normalized', 'Position', [0.625 y-0.007 0.163 0.01], ...
-    'BorderType', 'none', 'BackgroundColor', red, 'Visible', 'off');   % below the last third of the slider
+for k = 1:2                                % bars below the slider: below and above physiology
+    S.h.sliderbeyond(k) = uipanel(P, 'Units', 'normalized', 'Position', [0.30 y-0.007 0.01 0.01], ...
+        'BorderType', 'none', 'BackgroundColor', red, 'Visible', 'off');
+end
 S.h.value = control(P, 'edit', [0.82 y 0.12 0.05], '', 'value', 'value');
 S.nowcolors  = {orange, red};
 S.textcolors = {get(S.h.value, 'ForegroundColor'), red};
@@ -657,6 +690,9 @@ S.h.play = control(P, 'pushbutton', [0.35 y 0.16 0.06], 'Play', 'play', 'play');
 set(S.h.play, 'TooltipString', 'Shows all values');
 S.h.reset = control(P, 'pushbutton', [0.54 y 0.24 0.06], 'Original shape', 'original', 'original');
 set(S.h.reset, 'TooltipString', 'Area function of the vowel, all changes are lost');
+S.h.extended = control(P, 'checkbox', [0.80 y 0.19 0.06], 'beyond physiology', 'extended', 'extended');
+set(S.h.extended, 'Value', 1, 'TooltipString', ...
+    'Slider, search and Play also for values that no mouth can have (red)');
 
 area = Hndl.TractMod.areafunc;
 S.h.areaoriginal = line(area, 0, 0, 'Color', grey, 'LineWidth', 1, 'HitTest', 'off', ...
@@ -673,7 +709,8 @@ set(fig, 'CurrentAxes', area);             % areas3 draws the tubes into gca
 
 S.key = [];  S.original = [];  S.originalkey = [];  S.curvekey = [];  S.user = false;
 S.range = [1500 2500];  S.target = 2000;  S.aim = 1;  S.now = 1;  S.color = 1;
-S.tubes = false;  S.vary = 1;  S.H = [];
+S.tubes = false;  S.vary = 1;  S.H = [];  S.extended = true;  S.lipform = [];
+S.ranges = {voxrange('lips'), voxrange('area'), voxrange('length'), voxrange('volume')};
 setappdata(fig, 'voxtractvary', S);
 end
 
