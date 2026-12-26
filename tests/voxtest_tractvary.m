@@ -7,7 +7,8 @@ function voxtest_tractvary(voxdir)
 %   2. vowel 22 /yy/ (estimated): resonances 2 to 4 within 2 % of the
 %      published formants of the Swedish /y:/
 %   3. editor: "Resonances" opens the panel and closes it again without
-%      traces; model of the editor = model of the main window
+%      traces; model of the editor = model of the main window; room for the
+%      panel also in a large window, controls in front of their frame (#101)
 %   4. lip opening by slider and field: only the lips change, line and
 %      curves follow, values outside the scale are limited
 %   5. "Find maximum": no lip opening of a fine scan is better, for all aims,
@@ -60,8 +61,11 @@ choose(13);
 set(Hndl.ModTract, 'value', 1);
 vox('modtract');
 fig  = Hndl.ModTractFig;
+drawnow; pause(1);            % window is there, as for a user
 pos0 = get(fig, 'Position');
 n0   = numel(findall(fig));   % objects
+front0 = get(allchild(fig), 'Tag');   % from the front to the back
+check('editor completely on the screen', pos0(2) >= 0 && sum(pos0([2 4])) <= 1);
 check('editor opens with the model of the main window', get(Hndl.TractMod.Mode, 'Value') == 1);
 voxtractvary('toggle');
 S = voxtractvary('state');
@@ -70,6 +74,20 @@ check('panel open, all controls of the editor still there', ~isempty(S) && ...
 voxtractvary('toggle');
 check('panel closed: size and number of objects as before', isempty(voxtractvary('state')) && ...
     max(abs(get(fig, 'Position') - pos0)) < 0.01 && numel(findall(fig)) == n0);
+check('panel closed: no control behind the frame', isequal(get(allchild(fig), 'Tag'), front0));
+large = [0.1 0.05 0.8 0.88];
+set(fig, 'Position', large);
+drawnow; pause(1);
+voxtractvary('toggle');
+S = voxtractvary('state');
+right = get(S.h.right, 'Position');
+pos = get(fig, 'Position');
+check(sprintf('large window: panel has %.0f %% of the width, height %.2f (before %.2f)', 100*right(3), pos(4), large(4)), ...
+    right(3) > 0.4 && pos(4) >= large(4) - 0.01);
+voxtractvary('toggle');
+check('large window: size as before', max(abs(get(fig, 'Position') - large)) < 0.01);
+set(fig, 'Position', pos0);
+drawnow; pause(1);
 voxtractvary('toggle');
 
 % 4) lip opening

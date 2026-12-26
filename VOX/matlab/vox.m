@@ -641,7 +641,7 @@ switch action
                 % set pos of window
                 dockwindowPosSize = get(Hndl.figureNumber, 'Position');
                 aktPosSize        = get(Hndl.ModTractFig, 'Position');
-                newPMPosSize      = [dockwindowPosSize(1)+dockwindowPosSize(3)+0.005, dockwindowPosSize(2)-aktPosSize(4)-0.025, aktPosSize(3), aktPosSize(4)];
+                newPMPosSize      = [dockwindowPosSize(1)+dockwindowPosSize(3)+0.005, max(dockwindowPosSize(2)-aktPosSize(4)-0.025, 0.06), aktPosSize(3), aktPosSize(4)];   % lower controls stay on the screen (#101)
                 set(Hndl.ModTractFig, 'Position', newPMPosSize);
             end
             if get(Hndl.TractCalcMode,'value') ==  1   % Stair segments
