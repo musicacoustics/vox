@@ -53,9 +53,54 @@ cavity, mass of the lips, radiation and wall losses of the model. **To
 shape** writes it as two cylinders into the area function.
 
 Limits: a cavity is a lumped element only if it is short compared with the
-wavelength. For /u/ (3 cm) the second resonance is 6 % higher than with the
+wavelength. **To shape** allows a radius of 40 mm as the editor does; a note
+tells it if this limits the shape. For /u/ (3 cm) the second resonance is 6 % higher than with the
 same resonator as cylinders. Vowels without a mouth cavity (/i/) give very
 small volumes and no useful resonator.
+
+## Ranges: what a mouth can do, and what would need other means
+
+Slider, search and "Play" go far beyond physiology. These parts are red in the
+lower plot and below the slider, such values are red, and a note tells the
+physiological range. Without the check mark **beyond physiology** everything
+keeps to the physiological range. All limits are in `voxrange`.
+
+| Property | physiological | whole range | Basis of the physiological limits |
+|---|---|---|---|
+| lip opening, area A | 0.1 to 30 cm² | 0.01 to 50 cm² | strongest lip rounding l/A = 8 cm⁻¹, 0.125 cm² for lips of 1 cm [1]; mouths of classical singers 7 to 27 cm², belting 12 to 31 cm², estimated from pictures [2]; sopranos on high notes about 10, some more than 11 cm² [3]. 50 cm² is the radius of 40 mm that the editor allows |
+| length l | 5 to 25 mm | 1 to 100 mm | lip section of 10 mm [1]; the limits for retracted and protruded lips are **estimated**. Longer: a tube at the lips |
+| volume V | up to 100 cm³ | 0.1 to 1000 cm³ | the vowels of VOX have up to 62 cm³; men hold 71 ± 15 ml of water in the mouth [4]. No lower limit: the tongue can close up to the lips |
+
+1. G. Fant, M. Båvegård: Parametric model of VT area functions: vowels and consonants, TMH-QPSR 38(1), 1997, 1-20
+2. I. Titze, A. Worley, B. Story: Source-vocal tract interaction in female operatic singing and theater belting, J. Singing 67(5), 2011, table 1
+3. M. Garnier, N. Henrich, J. Smith, J. Wolfe: Vocal tract adjustments in the high soprano range, J. Acoust. Soc. Am. 127(6), 2010, 3771-3780
+4. W. Nascimento, R. Cassiani, R. Dantas: Gender effect on oral volume capacity, Dysphagia 27(3), 2012, 384-389, doi:10.1007/s00455-011-9379-4
+
+Good examples, resonances in Hz (stairs, small losses), the shifted ones in bold:
+
+| Vowel, property | lowest value | lower physiological limit | upper physiological limit | highest value |
+|---|---|---|---|---|
+| /a/, lip opening | 0.01 cm²: **78**, 938 | 0.1 cm²: **234**, 946 | 30 cm²: **822**, 1278 | 50 cm²: **826**, 1318 |
+| /u/, volume V | 0.1 cm³: 270, **2418** | (none) | 100 cm³: 254, **434** | 1000 cm³: 118, **298** |
+| /u/, length l | 1 mm: 282, **1786** | 5 mm: 278, **1402** | 25 mm: 250, **894** | 100 mm: 190, **634** |
+| /y1/ (ny), area A | 0.01 cm²: 86, **890** | 0.1 cm²: 186, **1246** | 30 cm²: 242, **2638** | 50 cm²: 242, **2638** |
+
+So most of the shift lies within physiology. Openings above 10 cm² change
+little (/a/: 798 to 826 Hz); small openings, long lips and large volumes move the resonance of the
+mouth cavity down without a limit. For the overtone vowels /o2/ to /o4/ the
+resonance that is searched belongs to the back part of the tract: with the lip
+opening its frequency changes only by some 10 Hz, its level by up to 40 dB.
+
+How far the resonator model holds beyond physiology:
+
+- The resonance of a large cavity: well. Its size grows only with the cube root
+  of V, its wavelength with the square root.
+- Higher frequencies: only as a rough guide, because standing waves inside the
+  cavity or a tube are missing. A sixth of the wavelength equals the edge of a
+  cube of the volume V at 1260 Hz for 100 cm³ and at 580 Hz for 1000 cm³, and a
+  length of 100 mm at 580 Hz.
+- From 100 to 1000 cm³ the second resonance becomes about 20 to 25 dB weaker; its
+  loudest volume lies below 60 cm³ for all vowels.
 
 Best lip opening of the overtone vowels (level against the original data):
 
