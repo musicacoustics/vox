@@ -29,6 +29,7 @@
 %                av                                :                glottal area between the corresponding vocalis-masses
 %                am                                :                glottal area between the corresponding mucosa-masses
 %                ke                                :                pressure recovery coefficient
+%                ke_in                             :                the same for flow into the lungs (voxflow.m)
 %
 %
 % output:
@@ -59,6 +60,12 @@ for i =1:MAXM
    elseif mc(i)==1 % mucosa mass area is zero
       pv(i) = not(vc(i)) * ps;
       pm(i) = 0;
+   elseif ps < pin && amin(i) > 0 && avoc0(i) > 0 % flow into the lungs (#104)
+      % the same as below, seen from above: the flow enters at the mucosa
+      % and leaves at the vocalis, where the pressure is that of the trachea
+      pm(i) = pin - (pin - ps) * ...
+         (1/am(i)^2 - 1/avoc0(i)^2) / ((1-ke_in)/amin(i)^2 - 1/avoc0(i)^2); %#ok<SAGROW> as below
+      pv(i) = ps; %#ok<SAGROW>
    elseif am(i) < av(i) % convergent segment
       if (av(i)==0 | amin(i)==0 | as0(i) == 0)
          pv(i) = 0;

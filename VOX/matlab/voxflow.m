@@ -27,6 +27,8 @@
 %
 %		u_plus_voc	:		flow into the vocal tract
 %		u_min_sub	:		flow back into the subglottal resonator
+%		sum_u		:		total flow, negative = into the lungs (ingressive, #104)
+%		ke_in		:		pressure recovery coefficient below the glottis for this flow
 %
 %
 % used files:
@@ -37,6 +39,7 @@
 
 sum_amin = sum(amin);
 ke       = 2*sum_amin/sum_avoc * (1-sum_amin/sum_avoc); % total sum
+ke_in    = 2*sum_amin/sum_as * (1-sum_amin/sum_as);     % the same for flow into the lungs (#104)
 amin0    = amin(1,:);
 psub     = SUB*(ps_gl_ac) + ps;
 %psub    = SUB*(ps_gl_ac) + ps/2; in PhD
@@ -48,6 +51,7 @@ if sum_amin > 0
    amin0 = amin0(find(amin0~=0));
    avoc  = avoc(find(avoc~=0));
    as0   = as;
+   avoc0 = sum_avoc*amin(1,:)./sum_amin;   % as as0: one value for each mass, for press.m
    as    = as(find(as~=0));
 
    % calculation with separate flows
@@ -108,7 +112,13 @@ if sum_amin > 0
       else
          %				if radikant(i) < 0
          %        	u = c * amin./kt .* (-amin./At - sqrt(radikant) ); % single and sum
-         u(i) = c * amin0(i)./kt(i) .* (-amin0(i)./At(i) - sqrt(-radikant(i)) ); % single and sum
+         % Flow into the lungs: the same equation seen from above, the flow
+         % enters from the vocal tract (avoc) and is recovered in the
+         % trachea (ke_in). The former term "- amin0/At - sqrt(-radikant)"
+         % had the wrong sign and was complex for small pressures (#104).
+         kt_in = 1 - ke_in - amin0(i)^2/avoc(i)^2;
+         u(i) = -c * amin0(i)/kt_in * (-amin0(i)/At(i) ...
+            + sqrt(amin0(i)^2/At(i)^2 + 4*kt_in/(rho*c^2)*(psup - psub)) );
          %				else
          %					warning('Radikant above zero!');
          %					u = zeros(length(amin),1);
