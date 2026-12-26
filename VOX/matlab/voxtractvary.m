@@ -529,17 +529,19 @@ function openpanel(fig)
 % window twice as wide: editor at the left, resonances at the right
 global Hndl %#ok<GVMIS>
 S.position = get(fig, 'Position');
-w = min(2*S.position(3), 1);
-h = min(1.6*S.position(4), 0.85);
-set(fig, 'Position', [max(min(S.position(1), 1 - w), 0), ...
-    min(max(S.position(2) + S.position(4) - h, 0.06), 0.92 - h), w, h]);
+if strcmp(get(fig, 'WindowState'), 'normal')   % a maximised window keeps its size
+    w = min(2*S.position(3), 1);
+    h = max(min(1.6*S.position(4), 0.85), S.position(4));   % never lower than before
+    place(fig, [max(min(S.position(1), 1 - w), 0), ...
+        max(min(max(S.position(2) + S.position(4) - h, 0.06), 0.92 - h), 0), w, h]);
+end
 S.opened = get(fig, 'Position');
-part = S.position(3)/w;
-S.h.left  = uipanel(fig, 'Units', 'normalized', 'Position', [0 0 part 1], 'BorderType', 'none');
-S.h.right = uipanel(fig, 'Units', 'normalized', 'Position', [part 0 1-part 1], ...
+S.h.left  = uipanel(fig, 'Units', 'normalized', 'Position', [0 0 0.5 1], 'BorderType', 'none');
+S.h.right = uipanel(fig, 'Units', 'normalized', 'Position', [0.5 0 0.5 1], ...
     'BorderType', 'none', 'HandleVisibility', 'off');
 old = findobj(allchild(fig), 'flat', 'Type', 'axes', '-or', 'Type', 'uicontrol');
 set(flipud(old), 'Parent', S.h.left);      % keeps the frame behind its controls
+drawnow;
 
 blue = [0.145 0.490 0.878];  orange = [0.957 0.447 0.188];  grey = [0.65 0.65 0.65];
 green = [0 0.65 0.53];
@@ -645,11 +647,27 @@ if ~isempty(name)
 end
 end
 
+function place(fig, position)
+% new position, waits until the window has it: MATLAB lays out controls that
+% are created or moved to another parent before for the old size (#101)
+set(fig, 'Position', position);
+for k = 1:20
+    drawnow;
+    if max(abs(get(fig, 'Position') - position)) < 0.01
+        break
+    end
+    pause(0.05);
+end
+end
+
 function closepanel(fig, S)
 % editor as before
-set(get(S.h.left, 'Children'), 'Parent', fig);
-delete([S.h.left, S.h.right, S.h.areaoriginal, S.h.arealips, S.h.arearesonator, S.h.areatext]);
-pos = get(fig, 'Position');
-set(fig, 'Position', [S.position(1:2) + pos(1:2) - S.opened(1:2), S.position(3:4)]);   % + movement by the user
+delete([S.h.right, S.h.areaoriginal, S.h.arealips, S.h.arearesonator, S.h.areatext]);
+if strcmp(get(fig, 'WindowState'), 'normal')
+    pos = get(fig, 'Position');
+    place(fig, [S.position(1:2) + pos(1:2) - S.opened(1:2), S.position(3:4)]);   % + movement by the user
+end
+set(flipud(get(S.h.left, 'Children')), 'Parent', fig);   % frame behind its controls
+delete(S.h.left);
 rmappdata(fig, 'voxtractvary');
 end
