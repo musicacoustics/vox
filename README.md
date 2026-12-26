@@ -12,7 +12,8 @@ modernised at the Detmold University of Music (Music Acoustics).
 
 - **Vocal folds:** multi-mass model with modal, head and falsetto register;
   interactive editor for the fold configuration; subglottal pressure and vocalis
-  stress as main parameters
+  stress as main parameters, with marked physiological ranges and negative
+  pressure for flow into the lungs (`docs/fold-ranges.md`)
 - **Vocal tract:** area functions for a set of vowels, computed as stair segments
   or conical tube segments; interactive editor for the area function; transfer
   function and input impedance

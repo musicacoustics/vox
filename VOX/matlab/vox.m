@@ -193,37 +193,20 @@ switch action
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
         % Refreshptg callback.
     case 'refreshptg'
-        if var == 'string'
-            value = str2num(get(Hndl.ptgStr, 'string'));
-            set(Hndl.ptg, 'value', value);
-            Infold.ptg = value;
-        elseif var == 'slider'
-            value = get(Hndl.ptg, 'value');
-            set(Hndl.ptgStr, 'String', num2str(value));
-            Infold.ptg = value;
-        elseif var == 'strsli'
-            value = Infold.ptg;
-            set(Hndl.ptgStr, 'String', num2str(value));
-            set(Hndl.ptg, 'value', value);
-        end;
+        % limits, negative (ingressive) and unphysiological values: voxrange (#104)
+        if ~strcmp(var, 'strsli')
+            Infold.ptg = voxrangemark(var, Hndl.ptg, Infold.ptg);
+        end
+        voxrangemark('show', Hndl.ptg, Infold.ptg);
 
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
         % Refreshtvakt callback.
     case 'refreshtvakt'
-        if var == 'string'
-            value = str2num(get(Hndl.tvaktStr, 'string'));
-            set(Hndl.tvakt, 'value', value);
-            Infold.tvakt = value;
-        elseif var == 'slider'
-            value = get(Hndl.tvakt, 'value');
-            set(Hndl.tvaktStr, 'String', num2str(value));
-            Infold.tvakt = value;
-        elseif var == 'strsli'
-            value = Infold.tvakt;
-            set(Hndl.tvaktStr, 'String', num2str(value));
-            set(Hndl.tvakt, 'value', value);
-        end;
+        if ~strcmp(var, 'strsli')
+            Infold.tvakt = voxrangemark(var, Hndl.tvakt, Infold.tvakt);
+        end
+        voxrangemark('show', Hndl.tvakt, Infold.tvakt);
 
 
         % == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
