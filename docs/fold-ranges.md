@@ -50,3 +50,12 @@ do not change.
 closes the glottis; with a wider rest position the folds stay open or flutter
 irregularly (measurements in #108). The noise source produces no noise for
 flow into the lungs.
+
+## Wide glottis (#107)
+
+With a rest width of about 250 µm or more, neighbouring masses are pushed
+together and their tension becomes negative. `dampforc.m` took the root of it,
+and all following samples were complex. Such a coupling is now not damped.
+Results up to 175 µm did not change. For 300 µm (800 Pa, 40 kPa) the mean flow
+rose from 56.2 to 57.6 cm³/s, the smallest flow from 13.9 to 35.9 cm³/s and the
+fundamental frequency from 251 to 266 Hz.

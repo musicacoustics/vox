@@ -69,10 +69,14 @@ zm_1 = z_1(:,MAXM+1:2*MAXM);
 
 % total spring-constants ---------------------------------------------
 
-kdtxv = ftv ./ rv;
-kdtzv = ftv ./ rv;
-kdtxm = ftm ./ rm;
-kdtzm = ftm ./ rm;
+% Neighbouring masses that are pushed together have a negative tension
+% (cplforc). Their coupling has no stiffness to be damped: the root of the
+% negative value made all following samples complex, e.g. with a wide
+% glottis (#107).
+kdtxv = max(ftv ./ rv, 0);
+kdtzv = max(ftv ./ rv, 0);
+kdtxm = max(ftm ./ rm, 0);
+kdtzm = max(ftm ./ rm, 0);
 kdxv  = k2x;
 kdzv  = k2z;
 kdxm  = k1x;
