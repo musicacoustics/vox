@@ -1,7 +1,8 @@
 # History of VOX
 
-This document records where VOX comes from, which earlier versions exist, and the
-state of the code when it was revived in November 2026.
+This document records where VOX comes from, which earlier versions exist, the
+state of the code when it was revived in November 2026, and what has changed since.
+The present state is in [STATUS.md](STATUS.md).
 
 ## Timeline
 
@@ -14,7 +15,8 @@ state of the code when it was revived in November 2026.
 | 2018–2023 | Changes to the vocal tract (tube model) in 2018, to the fold editor and the GUI in 2023. |
 | March 2025 | Upload to github.com/voiceresearch/models (code state of May 2023), during the maintainer's time at the mdw – University of Music and Performing Arts Vienna. |
 | July 2026 | An automated modernisation attempt on a local copy broke several files (see below). These changes were discarded. |
-| November 2026 | Analysis of all known versions, import into github.com/musicacoustics/vox, working environment and issue list set up. |
+| November 2026 | Analysis of all known versions, import into github.com/musicacoustics/vox, working environment and issue list set up; clean-up for current MATLAB releases, stable tube model. |
+| December 2026 | Faster calculations and displays, control files, resonances in the tract editor, Swedish /y/, physiological ranges, flow into the lungs. |
 
 ## Earlier versions
 
@@ -71,7 +73,7 @@ All known problems are listed as
 
 ## Modernisation in November 2026
 
-Pull requests #25–#53, each tested against the previous state:
+Pull requests #20–#71 (without #61 and #63, which are still open), each tested against the previous state:
 
 - **Encoding:** files converted to UTF-8.
 - **Removed functions replaced:** `wavread`, `wavrecord`, `avifile`/`addframe` (now
@@ -79,8 +81,10 @@ Pull requests #25–#53, each tested against the previous state:
   others. Missing functions added.
 - **GUI and files:** errors in GUI callbacks and file dialogs fixed; VOX stays in its
   folder. Combi results are loaded under the name they were saved with.
-- **Tube model:** the tube model of the vocal tract is rewritten as a stable,
-  section-wise calculation, checked against a frequency-domain reference.
+- **Tube model:** the tube model of the vocal tract is stable: first as a fine
+  staircase (#45), then with true conical segments (#65), checked against a
+  frequency-domain reference (`conical-tubes.md`).
+- **Combi** with the fold signal from a file works again (#59).
 - **Graphics:** readable in the light and the dark figure theme.
 - **Duration:** a default signal duration for each mode.
 - **Workflow:** a hidden test suite (`tests/`) and rules for working on several
@@ -114,10 +118,49 @@ commit `e35c2d0` (for example `git show e35c2d0:VOX/matlab/preparation.m`).
 The unused branch `datadisplay` of `vox.m` (no control called it) was removed as
 well.
 
+## December 2026
+
+Pull requests #72–#110. All but the last four came into `main` together with #99.
+
+| PR | Change |
+|---|---|
+| #72 | 33 unused files removed (see above) |
+| #73 | everything that VOX writes goes into `out/` |
+| #75 | control files (vibrato of pressure, tension and mouth opening), working parameter mode, batch mode without drift |
+| #78 | less work per sample in the time loops, displays that draw only what is new; waterfall plot in Pa and dB SPL |
+| #80 | Combi with stairs sets a sample frequency that fits the vowel |
+| #83, #85 | tract editor: resonances, search for the strongest one, Helmholtz resonator |
+| #90 | Swedish /y/ from published MRI and X-ray data |
+| #91 | area function beside the waterfall plot; the window follows the vowel of the main window |
+| #92 | arrow keys step through the vowels |
+| #93, #94 | errors after closing the tract editor and a lost Break in Combi corrected |
+| #96 | self-running show `voxdemo` |
+| #98 | tubes: 50 ms and at most 10 cones by default |
+| #102, #103 | tract editor: layout corrected; ranges beyond physiology, marked in red |
+| #109 | physiological ranges of pressure and stress in the main window; flow into the lungs corrected |
+| #110 | wide glottis: real instead of complex results |
+
+Which results changed: [STATUS.md](STATUS.md).
+
+Calculation times before and after #78 (R2026a; the old and the new version ran
+at the same time only in the first line, so take the others as a rough guide):
+
+| Calculation | Before | After |
+|---|---|---|
+| Fold Calc, 200 ms | 230 s | 36 s |
+| Combi with stairs, 200 ms | 411 s | 86 s |
+| Tract Calc with stairs, 20 ms | 21 s | 4 s |
+| Fold Calc, 20 ms, with the display of the masses | 120 s | 11 s |
+
+The code at the end of December 2026: 96 m-files with about 15,650 lines, 80
+global variables in 33 files, 70 `try` blocks and 33 `catch`, 26 tests. Since
+12 November (`e35c2d0`), 34 files with 2,100 lines were removed and 27 files
+with 2,900 lines added; the others have become a little shorter.
+
 ## Plans
 
-1. Clean up the MATLAB code for current releases (issues), protected by reference
-   runs and regression tests
+1. Clean up the MATLAB code (largely done for current releases; the structure is
+   still open, #18), protected by the regression runs
 2. Port VOX to Python (NumPy/SciPy with a compiled time-step core), using the same
    reference tests as acceptance criteria, with computation and GUI separated
 

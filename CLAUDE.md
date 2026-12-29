@@ -23,6 +23,16 @@ accessible; do not push there).
   `preparation.m` etc. was removed in #19, list in `docs/HISTORY.md`)
 - `combicalc.m` – coupled fold/tract simulation
 - `noisesig.m` – turbulence noise
+- `areadata.m` – area functions of the 24 vowels; the two characters after `/` in the
+  vowel menu (`vox.m`) name the result files and must be unique
+- `voxtractvary.m`, `voxtracttransfer.m`, `voxhelmholtz.m` – panel "Resonances" of the
+  tract editor (`docs/tract-resonances.md`)
+- `voxrange.m` – physiological limits and scales of the parameters in the main
+  window and the panel "Resonances", `voxoutside.m` (check), `voxrangemark.m` (red marks in the main window); use them for new
+  controls (`docs/fold-ranges.md`)
+- `voxwaterfall.m`, `voxtractshape.m`, `voxsignals.m`, `plotmass.m` – displays that
+  draw only what is new during a calculation
+- `voxdemo.m` – self-running show
 - `foldmod.m`, `areas3.m` – interactive editors for fold and tract geometry
 - `controlfile.m`, `parametermode.m` – batch and parameter modes; `voxcontrol*.m` –
   control files (parameters over time in a combi run, #74)
@@ -92,6 +102,8 @@ machines solved the same task because it existed only in a chat).
 
 - **Issue first.** Every task gets an issue before any code is written, also when it
   is asked for in a chat. Create it if it does not exist.
+- **Postponed.** Issues and PRs with the label `postponed` wait on purpose: ask the
+  maintainer before starting them.
 - **Claim it.** Assign the issue, add the label `in progress` and comment who works on
   it and on which machine. Do not start an issue that is `in progress` elsewhere;
   comment there instead.
@@ -118,15 +130,12 @@ Full history, earlier versions and the Java port: `docs/HISTORY.md`.
 - The first commit (upload March 2025, code state May 2023) is the clean baseline.
   An automated patch session in July 2026 damaged a local copy (broken
   `safe_contains.m`, missing `end` in `combicalc.m`); do not reintroduce those changes.
-- Open issues in the baseline: removed functions `wavread` (WAV import), `wavrecord`
-  (recording), `avifile`/`addframe` (movie export in vox, combicalc, plotmass,
-  noisesig); obsolete `figflag`; `tractdispmode` sets `outzfm` instead of `outzfg` for
-  Imp-glottis; `tractsave` concatenates `datetime` as text; cancelled file dialogs not
-  handled; Windows-only paths and a missing separator in `save([path,'out',…])`;
-  `LASTPATH` only set when `out/` is newly created; old `.mat` import check
-  `exist('data')` is always true; phonovibrogram colormap is 100×1 without negative
-  values; `parametermode.m` loads `parameters.mat`, which is not in the repository.
-- Architecture debt: ~84 global variables, many `try` blocks without `catch`,
+- The faults of the baseline (removed MATLAB functions, file dialogs, paths, `.mat`
+  import, parameter mode and others) are corrected; `docs/HISTORY.md` lists the
+  pull requests. **Known limits, changed results and open tasks:
+  `docs/STATUS.md`** (state of December 2026; update it when one of them is
+  finished). Known faults without a correction yet: #58, #62, #112, #113, #114.
+- Architecture debt (#18): 80 global variables, many `try` blocks without `catch`,
   computation and GUI interleaved. Long-term goal: port to Python, with the same
   reference tests as acceptance criteria.
 - Parameter mode (Para) and control files (former FE mode): external programs or

@@ -1,6 +1,6 @@
 function results = runvoxtests(varargin)
 %RUNVOXTESTS  Run the VOX tests hidden in separate MATLAB processes
-%   runvoxtests runs all tests and compares with the git branch main.
+%   runvoxtests runs four basic tests and compares with the git branch main.
 %
 %   runvoxtests('Tests', {'regression','guisweep'}) runs only these tests:
 %      'codeanalyzer'  Code Analyzer messages of the changed files vs. baseline
@@ -8,6 +8,7 @@ function results = runvoxtests(varargin)
 %                      with several settings (see voxtest_regression)
 %      'guisweep'      callbacks of all controls of the main window; no new errors
 %      'tubes'         tube model against a frequency-domain reference, stability
+%   and every other voxtest_<name> of this folder by its name (see README.md).
 %
 %   runvoxtests('Baseline', 'origin/main') compares with another git ref;
 %   runvoxtests('Baseline', '') skips the comparisons.
