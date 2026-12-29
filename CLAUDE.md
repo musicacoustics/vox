@@ -133,8 +133,8 @@ Full history, earlier versions and the Java port: `docs/HISTORY.md`.
 - The faults of the baseline (removed MATLAB functions, file dialogs, paths, `.mat`
   import, parameter mode and others) are corrected; `docs/HISTORY.md` lists the
   pull requests. **Known limits, changed results and open tasks:
-  `docs/STATUS.md`** (state of December 2026; update it when one of them is
-  finished). Known faults without a correction yet: #58, #62, #112, #113, #114.
+  `docs/STATUS.md`** (state of December 2026, with all issues and
+  their meaning; update it when an issue is opened or solved). Known faults without a correction yet: #58, #62, #112, #113, #114.
 - Architecture debt (#18): 80 global variables, many `try` blocks without `catch`,
   computation and GUI interleaved. Long-term goal: port to Python, with the same
   reference tests as acceptance criteria.

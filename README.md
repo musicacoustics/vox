@@ -40,7 +40,7 @@ tube model of the vocal tract is stable, and the calculations take a fraction of
 the former time with identical results.
 
 [docs/STATUS.md](docs/STATUS.md) lists what works, which results differ from
-older versions, the known limits and the open tasks. Read it before you use
+older versions, the known limits and all issues with their meaning. Read it before you use
 results of VOX in a publication. Problems are tracked in the
 [issues](https://github.com/musicacoustics/vox/issues).
 
@@ -103,7 +103,7 @@ MATLAB may use the old ones.
 
 | Document | Content |
 |---|---|
-| [docs/STATUS.md](docs/STATUS.md) | state of the project: what works, changed results, known limits, open tasks |
+| [docs/STATUS.md](docs/STATUS.md) | state of the project: what works, changed results, known limits, all issues with their meaning |
 | [docs/HISTORY.md](docs/HISTORY.md) | origin, earlier versions, what changed when |
 | [docs/fold-ranges.md](docs/fold-ranges.md) | subglottal pressure and active stress: physiological ranges, flow into the lungs |
 | [docs/tract-resonances.md](docs/tract-resonances.md) | resonances and Helmholtz resonator in the tract editor, data of the Swedish /y/ |
