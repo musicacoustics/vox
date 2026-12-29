@@ -1,6 +1,6 @@
 # State of the project
 
-As of 29 December 2026, after pull requests [#110] and [#115]. This page says what
+As of 30 December 2026, after pull requests [#110] and [#115]. This page says what
 works, what differs from older versions, which limits are known, and what every
 issue means. How it came to this state: [HISTORY.md](HISTORY.md). Update this
 page when an issue is opened or solved.
@@ -56,10 +56,19 @@ results are different:
 - Combi with stairs, vowels 15 to 21: the rate of the tract model is right only
   for vowel 16. The formants of 15, 17 and 18 are up to 3 % too low, those of
   19 (`/o_/`) 15 % too high, those of 20 (`/u_/`) and 21 (`/cy/`) about 3 times
-  too high ([#112]). Tract Calc is not affected.
+  too high ([#112]). Tract Calc does not have this fault.
+- Vowel 20 (`/u_/`) is wrong in every calculation: its data are damaged and
+  belong to /i/. The tract editor stops with an error for it ([#116]).
+- Tubes: the last section at the lips can be lost. With the default of 10
+  segments this happens for `/uu/`, `/o_/` and `/y3/`; the first resonance of
+  `/uu/` is 452 instead of 396 Hz ([#117]).
+- Tract editor: a click in the left half of a cylinder changes its left
+  neighbour; a typed radius is used but not drawn at once; a changed shape is
+  lost when you change between stairs and tubes ([#118]).
 
 **Program**
-- Combi with an imported area function (`.ror`) stops with an error ([#58]).
+- Combi with an imported area function (`.ror`) stops with an error. The import
+  also uses a wrong length of the vocal tract ([#58]).
 - After **Load** in the vocal fold panel, Combi calculates the folds again
   instead of using the loaded signal, unless the register button is switched
   off ([#62]).
@@ -67,7 +76,7 @@ results are different:
 
 ## All issues
 
-58 issues, as of 29 December 2026: 14 open, 44 solved.
+61 issues, as of 30 December 2026: 17 open, 44 solved.
 
 ### Open
 
@@ -76,10 +85,13 @@ the intended behaviour is not clear:
 
 | Issue | Topic | Meaning | State |
 |---|---|---|---|
-| [#112] | Combi with stairs, vowels 15 to 21 | Combi results of the vowels `/i_/`, `/ä_/`, `/a_/`, `/o_/`, `/u_/` and `/cy/` have shifted formants; do not use those of `/o_/`, `/u_/` and `/cy/` | cause known, correction proposed |
+| [#112] | Combi with stairs, vowels 15 to 21 | Combi results of the vowels `/i_/`, `/ä_/`, `/a_/`, `/o_/`, `/u_/` and `/cy/` have shifted formants; do not use those of `/o_/`, `/u_/` and `/cy/` | **first priority** for the next improvement (maintainer, 29 December), not now; cause known, correction proposed |
+| [#116] | Area data of vowel 20 `/u_/` | the menu entry gives neither /u/ nor /i/, in every calculation; do not use it | cause known; to be decided: data for /u/, or the /i/ data under another name |
+| [#117] | Last section at the lips in the tube model | some shapes are 3 to 4 mm too short and end with the wrong lip opening | cause known, correction proposed |
+| [#118] | Mouse and fields of the tract editor | you can change another cylinder than intended, and a changed shape is lost between stairs and tubes | cause known |
 | [#113] | Stairs with the radiation "all f" | the resonances are wrong, the first one of /a/ is 15 % too high; "low f" is right | cause known, one line in two files |
 | [#114] | Field "Damping" and Combi with stairs | a changed damping has no effect in Combi with stairs | to be decided: use the value, or show that it does not apply |
-| [#58] | Combi with an imported area function | measured area functions over time (`.ror`) cannot be used in Combi | postponed; draft [#61], to be decided: how far the glottis opens before and after the phonation |
+| [#58] | Combi with an imported area function | measured area functions over time (`.ror`) cannot be used in Combi, and their length is wrong | postponed; draft [#61], to be decided: how far the glottis opens before and after the phonation |
 | [#62] | Fold Load and Combi | a loaded fold signal is calculated again instead of being used, so a stored voice source cannot simply be combined with another tract | postponed; proposal in draft [#63] |
 
 **Extensions postponed by the maintainer** (label `postponed`; ask before starting):
@@ -282,3 +294,6 @@ recording and playback, and movie export with a real file.
 [#113]: https://github.com/musicacoustics/vox/issues/113
 [#114]: https://github.com/musicacoustics/vox/issues/114
 [#115]: https://github.com/musicacoustics/vox/issues/115
+[#116]: https://github.com/musicacoustics/vox/issues/116
+[#117]: https://github.com/musicacoustics/vox/issues/117
+[#118]: https://github.com/musicacoustics/vox/issues/118
