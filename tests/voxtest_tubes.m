@@ -17,8 +17,8 @@ function voxtest_tubes(voxdir)
 %      F1 of the lossy converging cone 254 Hz against 257 Hz) and a median
 %      level deviation < 0.5 dB between 0.1 and 5 kHz.
 %   3. Stability: 2 s without wall losses (/a/, diverging and converging
-%      cone, steep cones): finite, the energy does not grow; 20 ms (the
-%      default Tract duration) with losses for 40 random geometries: finite
+%      cone, steep cones): finite, the energy does not grow; 50 ms (the
+%      default with tubes) with losses for 40 random geometries: finite
 %      and the last 2 ms at least 20 dB below the maximum.
 %   4. Combi interface: 1 s with 120 Hz pulses and a glottal area: the last
 %      period equals the one 10 periods earlier; source 2*Ag/(Ag+Av) and
